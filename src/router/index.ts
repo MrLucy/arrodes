@@ -1,4 +1,4 @@
-import { createHashRouter } from "react-router";
+import { createHashRouter, redirect } from "react-router";
 
 import { AppLayout } from "@/layout";
 import { GalleryPage } from "@/pages/gallery";
@@ -25,8 +25,12 @@ export const router = createHashRouter([
         path: "settings",
         Component: SettingsLayout,
         children: [
-          { index: true, Component: ConfigurationPage },
+          {
+            index: true,
+            loader: () => redirect("/settings/appearance"),
+          },
           { path: "appearance", Component: AppearancePage },
+          { path: "configuration", Component: ConfigurationPage },
           { path: "models", Component: ModelConfigPage },
           { path: "usage", Component: UsagePage },
         ],

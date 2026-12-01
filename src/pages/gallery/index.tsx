@@ -668,7 +668,10 @@ export function GalleryPage() {
               <p className="wrap-anywhere text-muted-foreground" role="alert">
                 {loadError}
               </p>
-              <Link className="underline underline-offset-4" to="/settings">
+              <Link
+                className="underline underline-offset-4"
+                to="/settings/configuration"
+              >
                 管理存储目录
               </Link>
             </div>
@@ -747,7 +750,7 @@ export function GalleryPage() {
               {!isBrowserGallery && !loading && !availablePhotos.length && (
                 <Link
                   className="text-foreground underline underline-offset-4"
-                  to="/settings"
+                  to="/settings/configuration"
                 >
                   查看存储目录
                 </Link>

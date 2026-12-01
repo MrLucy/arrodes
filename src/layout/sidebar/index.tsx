@@ -93,7 +93,7 @@ const AppSidebar = ({ inSettings }: { inSettings: boolean }) => {
             aria-label="设置"
             className={headerActionClassName}
             title="设置"
-            to="/settings"
+            to="/settings/appearance"
           >
             <Settings aria-hidden="true" className="size-4 stroke-[1.75]" />
           </Link>
@@ -118,7 +118,7 @@ const AppSidebar = ({ inSettings }: { inSettings: boolean }) => {
                 <SidebarRow icon={Palette} to="/settings/appearance">
                   主题设置
                 </SidebarRow>
-                <SidebarRow icon={Settings2} to="/settings">
+                <SidebarRow icon={Settings2} to="/settings/configuration">
                   配置项
                 </SidebarRow>
               </SidebarGroup>
