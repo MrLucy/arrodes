@@ -1,15 +1,17 @@
 import "./model-form.css";
 
 import { invoke } from "@tauri-apps/api/core";
-import { Check, FlaskConical } from "lucide-react";
+import { Check, FlaskConical, ImagePlus } from "lucide-react";
 import { type FormEvent, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 
 import {
+  bailianImageModel,
   modelInputClassName,
+  type ModelOption,
+  modelOption,
   type ModelSummary,
-  type Protocol,
   protocols,
 } from "./model-config";
 
@@ -31,14 +33,17 @@ export function ModelConfigForm({
   onFinish,
 }: ModelConfigFormProps) {
   const form = useRef<HTMLFormElement>(null);
-  const [protocol, setProtocol] = useState<Protocol>(
-    model?.protocol ?? "openai",
+  const [option, setOption] = useState<ModelOption>(
+    model ? modelOption(model) : "openai",
   );
   const [removeKey, setRemoveKey] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [pending, setPending] = useState<keyof typeof operations>();
   const [feedback, setFeedback] = useState<{ text: string; error?: boolean }>();
   const busy = pending !== undefined;
+  const isImage = option === "bailianImage";
+  const kind = isImage ? "imageGeneration" : "chat";
+  const matchingModel = model?.kind === kind ? model : undefined;
 
   async function run(operation: keyof typeof operations) {
     const element = form.current;
@@ -48,7 +53,8 @@ export function ModelConfigForm({
     const fields = new FormData(element);
     const key = String(fields.get("apiKey") ?? "").trim();
     const config = {
-      protocol,
+      protocol: isImage ? "openai" : option,
+      kind,
       baseUrl: String(fields.get("baseUrl") ?? ""),
       modelName: String(fields.get("modelName") ?? ""),
       apiKey: removeKey ? "" : key || null,
@@ -60,7 +66,11 @@ export function ModelConfigForm({
       const { command } = operations[operation];
       if (operation === "test") {
         await invoke(command, { id: model?.id, config });
-        setFeedback({ text: "连接成功，模型已响应测试请求。" });
+        setFeedback({
+          text: isImage
+            ? "连接成功，模型已生成测试图片。"
+            : "连接成功，模型已响应测试请求。",
+        });
       } else {
         const updated = await invoke<ModelSummary[]>(command, {
           id: model?.id,
@@ -107,43 +117,47 @@ export function ModelConfigForm({
             className="model-config-options"
             role="radiogroup"
           >
-            {(Object.keys(protocols) as Protocol[]).map((option) => {
-              const { icon, label, endpoint } = protocols[option];
+            {(Object.keys(protocols) as ModelOption[]).map((choice) => {
+              const { icon, label, endpoint } = protocols[choice];
               return (
-                <label className="model-config-option" key={option}>
+                <label className="model-config-option" key={choice}>
                   <input
-                    aria-describedby={`model-protocol-${option}-endpoint`}
-                    aria-labelledby={`model-protocol-${option}-name`}
-                    checked={protocol === option}
+                    aria-describedby={`model-protocol-${choice}-endpoint`}
+                    aria-labelledby={`model-protocol-${choice}-name`}
+                    checked={option === choice}
                     className="sr-only"
                     name="protocol"
-                    onChange={() => setProtocol(option)}
+                    onChange={() => setOption(choice)}
                     type="radio"
-                    value={option}
+                    value={choice}
                   />
-                  <img
-                    alt=""
-                    className="shrink-0 object-contain"
-                    height={20}
-                    src={icon}
-                    width={20}
-                  />
+                  {icon ? (
+                    <img
+                      alt=""
+                      className="shrink-0 object-contain"
+                      height={20}
+                      src={icon}
+                      width={20}
+                    />
+                  ) : (
+                    <ImagePlus aria-hidden="true" className="size-5 shrink-0" />
+                  )}
                   <span className="min-w-0 flex-1">
                     <span
                       className="block text-sm/5 font-medium"
-                      id={`model-protocol-${option}-name`}
+                      id={`model-protocol-${choice}-name`}
                     >
                       {label}
                     </span>
                     <code
                       className="block text-[11px]/4 wrap-anywhere text-muted-foreground"
-                      id={`model-protocol-${option}-endpoint`}
+                      id={`model-protocol-${choice}-endpoint`}
                     >
                       {endpoint}
                     </code>
                   </span>
                   <span className="model-config-indicator">
-                    {protocol === option && (
+                    {option === choice && (
                       <Check aria-hidden="true" size={12} strokeWidth={2.5} />
                     )}
                   </span>
@@ -153,7 +167,7 @@ export function ModelConfigForm({
           </div>
         </fieldset>
 
-        <fieldset className="min-w-0" disabled={busy}>
+        <fieldset className="min-w-0" disabled={busy} key={kind}>
           <div className="settings-card-row">
             <div>
               <label
@@ -166,17 +180,19 @@ export function ModelConfigForm({
                 className="text-xs/4 text-muted-foreground"
                 id="model-url-help"
               >
-                填写 API 根地址或完整接口地址。
+                {isImage
+                  ? "填写百炼业务空间的 OpenAI 兼容地址，使用 API Key 对应的地域。"
+                  : "填写 API 根地址或完整接口地址。"}
               </p>
             </div>
             <input
               aria-describedby="model-url-help"
               autoCapitalize="none"
               className={modelInputClassName}
-              defaultValue={model?.baseUrl}
+              defaultValue={matchingModel?.baseUrl}
               id="model-url"
               name="baseUrl"
-              placeholder={protocols[protocol].baseUrl}
+              placeholder={protocols[option].baseUrl}
               required
               spellCheck={false}
               type="url"
@@ -201,7 +217,10 @@ export function ModelConfigForm({
               aria-describedby="model-name-help"
               autoCapitalize="none"
               className={modelInputClassName}
-              defaultValue={model?.modelName}
+              defaultValue={
+                matchingModel?.modelName ??
+                (isImage ? bailianImageModel : undefined)
+              }
               id="model-name"
               name="modelName"
               required
@@ -221,8 +240,12 @@ export function ModelConfigForm({
                 id="model-key-help"
               >
                 {model?.hasApiKey
-                  ? "已保存密钥，留空可保留。"
-                  : "无需认证的服务可留空。"}
+                  ? matchingModel
+                    ? "已保存密钥，留空可保留。"
+                    : "更改接口类型后，请输入新的 API Key 或移除已保存的密钥。"
+                  : isImage
+                    ? "测试连接需要百炼 API Key。"
+                    : "无需认证的服务可留空。"}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -255,7 +278,9 @@ export function ModelConfigForm({
 
         <div className="model-config-actions">
           <p className="text-xs/4 text-muted-foreground">
-            连接测试会发送一条简短消息，可能产生少量 API 用量。
+            {isImage
+              ? "连接测试会生成 1 张 512 × 512 的图片，可能产生费用。"
+              : "连接测试会发送一条简短消息，可能产生少量 API 用量。"}
           </p>
           <div className="flex flex-wrap justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">

@@ -2,9 +2,15 @@ use std::time::Duration;
 
 use reqwest::{Client, StatusCode, multipart};
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Manager, WebviewWindow};
+use tauri::{
+    AppHandle, Manager, WebviewWindow,
+    ipc::{InvokeBody, Request},
+};
 
-use crate::app_config::{AppConfig, config_path, with_storage_lock};
+use crate::{
+    app_config::{AppConfig, config_path, with_storage_lock},
+    recording_audio::RecordingAudio,
+};
 
 const API_KEY: &str = "deepseekAsrApiKey";
 const ENDPOINT: &str = "https://api.deepseek.com/v1/tools/asr";
@@ -94,6 +100,36 @@ pub fn api_key(app: &AppHandle) -> Result<Option<String>, String> {
             .get::<Option<String>>(API_KEY)?
             .flatten())
     })
+}
+
+#[tauri::command]
+pub async fn transcribe_note_dictation(
+    window: WebviewWindow,
+    request: Request<'_>,
+) -> Result<String, String> {
+    if window.label() != "main" {
+        return Err("请在笔记面板中使用语音转写。".into());
+    }
+    let body = match request.body() {
+        InvokeBody::Raw(body) => body.clone(),
+        InvokeBody::Json(body) => {
+            Vec::<u8>::deserialize(body).map_err(|_| "未收到有效的录音数据。")?
+        }
+    };
+    let audio = RecordingAudio::from_capture(&body)?;
+    let key = api_key(window.app_handle())?.ok_or("请先在设置 → 模型中配置 DeepSeek 语音识别。")?;
+    let client = Client::new();
+    let mut transcript = Vec::new();
+    let mut start = 0;
+    while start < audio.sample_count() {
+        let end = audio.segment_end(start);
+        let text = transcribe(&client, &key, audio.segment_wav(start, end)?).await?;
+        if !text.is_empty() {
+            transcript.push(text);
+        }
+        start = end;
+    }
+    Ok(transcript.join(" "))
 }
 
 #[derive(Deserialize)]

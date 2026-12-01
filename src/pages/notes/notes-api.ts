@@ -1,0 +1,179 @@
+import { convertFileSrc, invoke, isTauri } from "@tauri-apps/api/core";
+
+import { type Note, type NoteSummary, toSummary } from "./note";
+
+const UNTITLED = "未命名";
+
+/**
+ * 浏览器预览没有 SQLite，用内存数据复现同样的读写行为，
+ * 桌面端一律走 Tauri 命令操作 notes 表。
+ */
+let memoryNotes: Note[] | null = null;
+const previewImages = new Map<string, string>();
+const noteImagePath =
+  /^images\/([\p{Alphabetic}\p{Number}_-]+\.(?:png|jpg|gif|webp|bmp|tiff|ico|avif))$/u;
+
+export function isNoteImagePath(path: string) {
+  return noteImagePath.test(path);
+}
+
+export function noteImageSrc(src: string, imageDirectory?: string) {
+  const name = noteImagePath.exec(src)?.[1];
+  if (!name) return src;
+  if (!imageDirectory) return previewImages.get(src) ?? src;
+  const separator = imageDirectory.startsWith("/") ? "/" : "\\";
+  return convertFileSrc(`${imageDirectory}${separator}${name}`);
+}
+
+export async function saveNoteImage(title: string, file: File) {
+  if (isTauri()) {
+    const data = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result).split(",", 2)[1]);
+      reader.onerror = () => reject(new Error("无法读取剪贴板图片。"));
+      reader.readAsDataURL(file);
+    });
+    return invoke<string>("save_note_image", { title, data });
+  }
+
+  const extension = file.type.split("/")[1]?.replace(/^jpeg$/, "jpg");
+  const name =
+    Array.from(title.trim())
+      .slice(0, 48)
+      .join("")
+      .replace(/[^\p{Alphabetic}\p{Number}_]+/gu, "-")
+      .replace(/^-+|-+$/g, "") || UNTITLED;
+  let timestamp = Date.now();
+  let path = `images/${name}-${timestamp}.${extension}`;
+  if (!noteImagePath.test(path)) throw new Error("不支持此图片格式。");
+  while (previewImages.has(path)) {
+    path = `images/${name}-${++timestamp}.${extension}`;
+  }
+  previewImages.set(path, URL.createObjectURL(file));
+  return path;
+}
+
+function nowIso() {
+  return new Date().toISOString();
+}
+
+function seedNotes(): Note[] {
+  const stamp = Date.now();
+  return [
+    {
+      id: 1,
+      title: "项目启动会记录",
+      summary: "本周目标、负责人和时间节点…",
+      content:
+        "# 项目启动会记录\n\n## 本周目标\n\n- 明确 MVP 范围\n- 排定验收时间\n\n## 分工\n\n- 前端：YG\n- 后端：YG\n\n> 会后把结论同步到周报。\n",
+      markdownPath: null,
+      podcastPath: null,
+      podcastTranscript: "",
+      createdAt: new Date(stamp - 60_000 * 90).toISOString(),
+      updatedAt: new Date(stamp - 60_000 * 12).toISOString(),
+    },
+    {
+      id: 2,
+      title: "灵感速记",
+      summary: "关于笔记与录音联动的几个想法…",
+      content: "# 灵感速记\n\n笔记和录音应该共用一套时间轴。\n",
+      markdownPath: null,
+      podcastPath: null,
+      podcastTranscript: "",
+      createdAt: new Date(stamp - 60_000 * 600).toISOString(),
+      updatedAt: new Date(stamp - 60_000 * 600).toISOString(),
+    },
+    {
+      id: 3,
+      title: "周报草稿",
+      summary: "本周完成度与下周计划…",
+      content: "# 周报草稿\n\n## 本周完成\n\n1. 笔记页骨架\n2. 右面板折叠\n",
+      markdownPath: null,
+      podcastPath: null,
+      podcastTranscript: "",
+      createdAt: new Date(stamp - 60_000 * 2_000).toISOString(),
+      updatedAt: new Date(stamp - 60_000 * 2_000).toISOString(),
+    },
+  ];
+}
+
+function memory(): Note[] {
+  memoryNotes ??= seedNotes();
+  return memoryNotes;
+}
+
+function localSummary(content: string) {
+  const lines = content
+    .split("\n")
+    .map((item) => item.trim())
+    .filter(
+      (item) =>
+        item.length > 0 && !item.startsWith("```") && !item.startsWith("---"),
+    );
+  const line = lines.find((item) => !item.startsWith("#")) ?? lines[0];
+  if (!line) return "";
+  const text = line
+    .replace(/^[#>\-*+|]+ */, "")
+    .replace(/^\d+\. /, "")
+    .replace(/[*_`]/g, "");
+  return text.length > 80 ? `${text.slice(0, 80)}…` : text;
+}
+
+export async function listNotes(): Promise<NoteSummary[]> {
+  if (!isTauri()) {
+    return [...memory()]
+      .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
+      .map(toSummary);
+  }
+  return invoke<NoteSummary[]>("list_notes");
+}
+
+export async function getNote(id: number): Promise<Note> {
+  if (!isTauri()) {
+    const note = memory().find((item) => item.id === id);
+    if (!note) throw new Error("笔记不存在。");
+    return { ...note };
+  }
+  return invoke<Note>("get_note", { id });
+}
+
+export async function createNote(): Promise<Note> {
+  if (!isTauri()) {
+    const stamp = nowIso();
+    const note: Note = {
+      id: Math.max(0, ...memory().map((item) => item.id)) + 1,
+      title: UNTITLED,
+      summary: "",
+      content: "",
+      markdownPath: null,
+      podcastPath: null,
+      podcastTranscript: "",
+      createdAt: stamp,
+      updatedAt: stamp,
+    };
+    memoryNotes = [note, ...memory()];
+    return { ...note };
+  }
+  return invoke<Note>("create_note");
+}
+
+export async function saveNote(id: number, title: string, content: string) {
+  if (!isTauri()) {
+    const stamp = nowIso();
+    memoryNotes = memory().map((item) =>
+      item.id === id
+        ? {
+            ...item,
+            title: title.trim() || UNTITLED,
+            summary: localSummary(content),
+            content,
+            updatedAt: stamp,
+          }
+        : item,
+    );
+    const saved = memory().find((item) => item.id === id);
+    if (!saved) throw new Error("笔记不存在。");
+    return { ...saved };
+  }
+  return invoke<Note>("save_note", { id, title, content });
+}

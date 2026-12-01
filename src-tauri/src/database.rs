@@ -93,6 +93,20 @@ const SCHEMA: &str = "
         task_id TEXT
     ) STRICT;
 
+    CREATE TABLE IF NOT EXISTS notes (
+        id INTEGER PRIMARY KEY,
+        title TEXT NOT NULL,
+        summary TEXT NOT NULL DEFAULT '',
+        content TEXT NOT NULL DEFAULT '',
+        markdown_path TEXT,
+        podcast_path TEXT,
+        podcast_transcript TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+    ) STRICT;
+
+    CREATE INDEX IF NOT EXISTS notes_updated_at ON notes(updated_at DESC);
+
     CREATE TABLE IF NOT EXISTS recording_speakers (
         recording_id INTEGER NOT NULL REFERENCES recordings(id) ON DELETE CASCADE,
         speaker_id INTEGER NOT NULL CHECK (speaker_id >= 0),

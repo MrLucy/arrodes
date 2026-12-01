@@ -5,7 +5,7 @@ use std::{
 };
 
 use reqwest::{
-    Client, StatusCode, Url,
+    Client, RequestBuilder, Response, StatusCode, Url,
     header::{AUTHORIZATION, HeaderValue},
     redirect::Policy,
 };
@@ -15,6 +15,8 @@ use tauri::{AppHandle, Manager, async_runtime::spawn_blocking};
 
 use crate::app_config::{AppConfig, config_path, with_storage_lock};
 use crate::database::{self, DailyTokenUsage};
+
+pub mod chat;
 
 const MODEL_CONFIGS_KEY: &str = "modelConfigs";
 
@@ -43,6 +45,8 @@ impl Protocol {
 #[serde(rename_all = "camelCase")]
 pub struct ModelConfigInput {
     protocol: Protocol,
+    #[serde(default)]
+    kind: ModelKind,
     base_url: String,
     model_name: String,
     api_key: Option<String>,
@@ -60,6 +64,7 @@ struct StoredModel {
 pub struct ModelSummary {
     id: u64,
     protocol: Protocol,
+    kind: ModelKind,
     base_url: String,
     model_name: String,
     has_api_key: bool,
@@ -73,6 +78,14 @@ struct ModelStore {
     models: Vec<StoredModel>,
 }
 
+#[derive(Clone, Copy, Default, Deserialize, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+enum ModelKind {
+    #[default]
+    Chat,
+    ImageGeneration,
+}
+
 impl ModelStore {
     fn summaries(&self) -> Vec<ModelSummary> {
         self.models
@@ -80,6 +93,7 @@ impl ModelStore {
             .map(|entry| ModelSummary {
                 id: entry.id,
                 protocol: entry.config.protocol,
+                kind: entry.config.kind,
                 base_url: entry.config.base_url.clone(),
                 model_name: entry.config.model_name.clone(),
                 has_api_key: entry.config.api_key.is_some(),
@@ -110,9 +124,13 @@ impl ModelConfigInput {
             );
         }
 
-        let suffix = match self.protocol {
-            Protocol::Openai => "/chat/completions",
-            Protocol::Anthropic => "/messages",
+        let suffix = match (self.kind, self.protocol) {
+            (ModelKind::Chat, Protocol::Openai) => "/chat/completions",
+            (ModelKind::Chat, Protocol::Anthropic) => "/messages",
+            (ModelKind::ImageGeneration, Protocol::Openai) => "/images/generations",
+            (ModelKind::ImageGeneration, Protocol::Anthropic) => {
+                return Err("文生图需要使用 OpenAI 兼容的图像生成接口。".into());
+            }
         };
         let path = url.path().trim_end_matches('/');
         let endpoint_path = if path.is_empty() {
@@ -153,7 +171,10 @@ impl ModelConfigInput {
             let key = key.trim();
             self.api_key = (!key.is_empty()).then(|| key.to_owned());
         } else if let Some(previous) = existing.filter(|config| config.api_key.is_some()) {
-            if previous.protocol != self.protocol || previous.endpoint()? != endpoint {
+            if previous.kind != self.kind
+                || previous.protocol != self.protocol
+                || previous.endpoint()? != endpoint
+            {
                 return Err("更改接口格式或请求地址时，请重新输入或移除已保存的 API Key。".into());
             }
             self.api_key.clone_from(&previous.api_key);
@@ -277,6 +298,16 @@ async fn check_connection(
     endpoint: Url,
     directory: PathBuf,
 ) -> Result<(), String> {
+    if config.kind == ModelKind::ImageGeneration {
+        if config.api_key.is_none() {
+            return Err("请输入阿里云百炼 API Key。".into());
+        }
+        let model = ModelClient::new(config, endpoint, Duration::from_secs(600), directory)?;
+        return model
+            .test_image_generation()
+            .await
+            .map_err(|error| format!("连接测试失败。{error}"));
+    }
     let protocol = config.protocol;
     let request = ModelClient::new(config, endpoint, Duration::from_secs(20), directory)?;
     let reply = request
@@ -326,9 +357,13 @@ impl ModelClient {
                 Some(id) => &store.models[store.index(id)?],
                 None => store
                     .models
-                    .first()
+                    .iter()
+                    .find(|entry| entry.config.kind == ModelKind::Chat)
                     .ok_or("请先在「模型配置」中添加支持图片输入的模型。")?,
             };
+            if entry.config.kind != ModelKind::Chat {
+                return Err("请选择支持图片输入的对话模型。".into());
+            }
             Ok(entry.config.clone())
         })?;
         let endpoint = config.endpoint()?;
@@ -390,6 +425,68 @@ impl ModelClient {
         Ok(text)
     }
 
+    fn request(&self) -> Result<RequestBuilder, String> {
+        let mut request = self.client.post(self.endpoint.clone());
+        let openai = self.config.protocol == Protocol::Openai;
+        if !openai {
+            request = request.header("anthropic-version", "2023-06-01");
+        }
+        if let Some(key) = self.config.key_header()? {
+            request = if openai {
+                request.header(AUTHORIZATION, key)
+            } else {
+                request.header("x-api-key", key)
+            };
+        }
+        Ok(request)
+    }
+
+    async fn record_usage(&self, usage: &Value) {
+        if let Some(tokens) = self.config.protocol.total_tokens(usage) {
+            let directory = self.app_data_dir.clone();
+            let saved = spawn_blocking(move || {
+                database::record_model_tokens(&database::open(&directory)?, tokens)
+            })
+            .await;
+            match saved {
+                Ok(Ok(())) => {}
+                Ok(Err(error)) => eprintln!("无法保存模型用量。{error}"),
+                Err(error) => eprintln!("无法保存模型用量。{error}"),
+            }
+        }
+    }
+
+    async fn test_image_generation(&self) -> Result<(), String> {
+        let reply = self
+            .request_image(json!({
+                "prompt": "纯白背景上的一个蓝色圆形",
+                "size": "512x512",
+                "prompt_extend": false,
+                "response_format": "url",
+            }))
+            .await?;
+        let image_url = reply["data"][0]["url"]
+            .as_str()
+            .and_then(|url| Url::parse(url).ok());
+        if image_url.is_some_and(|url| matches!(url.scheme(), "http" | "https") && url.has_host()) {
+            Ok(())
+        } else {
+            Err("服务商未返回有效的图片地址。".into())
+        }
+    }
+
+    async fn request_image(&self, mut body: Value) -> Result<Value, String> {
+        body["model"] = json!(self.config.model_name);
+        body["n"] = json!(1);
+        let response = self
+            .request()?
+            .json(&body)
+            .send()
+            .await
+            .map_err(network_error)?;
+        model_reply(response).await
+    }
+
     async fn complete(&self, content: Value, max_tokens: u32) -> Result<Value, String> {
         let openai = self.config.protocol == Protocol::Openai;
         let token_field = if openai {
@@ -402,17 +499,7 @@ impl ModelClient {
             "messages": [{"role": "user", "content": content}],
         });
         body[token_field] = json!(max_tokens);
-        let mut request = self.client.post(self.endpoint.clone());
-        if !openai {
-            request = request.header("anthropic-version", "2023-06-01");
-        }
-        if let Some(key) = self.config.key_header()? {
-            request = if openai {
-                request.header(AUTHORIZATION, key)
-            } else {
-                request.header("x-api-key", key)
-            };
-        }
+        let request = self.request()?;
 
         let mut response = request
             .try_clone()
@@ -421,7 +508,7 @@ impl ModelClient {
             .send()
             .await
             .map_err(network_error)?;
-        let mut status = response.status();
+        let status = response.status();
         // Older OpenAI-compatible services may require the earlier token limit field.
         if openai
             && matches!(
@@ -436,32 +523,25 @@ impl ModelClient {
             body.as_object_mut().unwrap().remove(token_field);
             body["max_tokens"] = json!(max_tokens);
             response = request.json(&body).send().await.map_err(network_error)?;
-            status = response.status();
         }
-        if !status.is_success() {
-            return Err(model_http_error(status));
-        }
-        let reply: Value = response.json().await.map_err(|error| {
-            if error.is_decode() {
-                "服务商返回了无法读取的响应，请检查接口地址。".into()
-            } else {
-                network_error(error)
-            }
-        })?;
-        if let Some(tokens) = self.config.protocol.total_tokens(&reply["usage"]) {
-            let directory = self.app_data_dir.clone();
-            let saved = spawn_blocking(move || {
-                database::record_model_tokens(&database::open(&directory)?, tokens)
-            })
-            .await;
-            match saved {
-                Ok(Ok(())) => {}
-                Ok(Err(error)) => eprintln!("无法保存模型用量。{error}"),
-                Err(error) => eprintln!("无法保存模型用量。{error}"),
-            }
-        }
+        let reply = model_reply(response).await?;
+        self.record_usage(&reply["usage"]).await;
         Ok(reply)
     }
+}
+
+async fn model_reply(response: Response) -> Result<Value, String> {
+    let status = response.status();
+    if !status.is_success() {
+        return Err(model_http_error(status));
+    }
+    response.json().await.map_err(|error| {
+        if error.is_decode() {
+            "服务商返回了无法读取的响应，请检查接口地址。".into()
+        } else {
+            network_error(error)
+        }
+    })
 }
 
 fn model_http_error(status: StatusCode) -> String {
@@ -496,6 +576,7 @@ mod tests {
     fn config(protocol: Protocol, base_url: &str, api_key: Option<&str>) -> ModelConfigInput {
         ModelConfigInput {
             protocol,
+            kind: ModelKind::Chat,
             base_url: base_url.into(),
             model_name: "local-model".into(),
             api_key: api_key.map(str::to_owned),
@@ -532,6 +613,7 @@ mod tests {
 
         let summary = serde_json::to_value(store.summaries()).unwrap();
         assert_eq!(summary[0]["hasApiKey"], true);
+        assert_eq!(summary[0]["kind"], "chat");
         assert!(summary[0].get("apiKey").is_none());
 
         #[cfg(unix)]
@@ -575,6 +657,73 @@ mod tests {
         );
         assert_eq!(fs::read(&legacy).unwrap(), original);
         assert_eq!(fs::read(&path).unwrap(), b"invalid config");
+    }
+
+    #[test]
+    fn tests_image_generation_using_the_bailian_images_endpoint() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let base_url = format!(
+            "http://{}/compatible-mode/v1/",
+            listener.local_addr().unwrap()
+        );
+        let server = thread::spawn(move || {
+            let (mut connection, _) = listener.accept().unwrap();
+            connection
+                .set_read_timeout(Some(Duration::from_secs(2)))
+                .unwrap();
+            let mut reader = BufReader::new(&mut connection);
+            let mut headers = String::new();
+            loop {
+                let mut line = String::new();
+                assert!(reader.read_line(&mut line).unwrap() > 0);
+                if line == "\r\n" {
+                    break;
+                }
+                headers.push_str(&line);
+            }
+            let headers = headers.to_ascii_lowercase();
+            assert!(headers.starts_with("post /compatible-mode/v1/images/generations http/1.1"));
+            assert!(
+                headers
+                    .lines()
+                    .any(|line| line == "authorization: bearer test-key")
+            );
+            let length = headers
+                .lines()
+                .find_map(|line| line.strip_prefix("content-length: "))
+                .unwrap()
+                .parse()
+                .unwrap();
+            let mut bytes = vec![0; length];
+            reader.read_exact(&mut bytes).unwrap();
+            let body: Value = serde_json::from_slice(&bytes).unwrap();
+            assert_eq!(body["model"], "qwen-image-3.0");
+            assert_eq!(body["size"], "512x512");
+            assert_eq!(body["n"], 1);
+            assert_eq!(body["response_format"], "url");
+            assert!(body["prompt"].is_string());
+            assert!(body.get("messages").is_none());
+            let reply = r#"{"data":[{"url":"https://example.com/test.png"}]}"#;
+            write!(connection, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{reply}", reply.len()).unwrap();
+        });
+
+        let mut image_config = config(Protocol::Openai, &base_url, Some("test-key"));
+        image_config.kind = ModelKind::ImageGeneration;
+        image_config.model_name = "qwen-image-3.0".into();
+        let endpoint = image_config.resolve(None).unwrap();
+        let mut edit = config(Protocol::Openai, endpoint.as_str(), None);
+        edit.kind = ModelKind::ImageGeneration;
+        assert_eq!(edit.resolve(Some(&image_config)).unwrap(), endpoint);
+        assert_eq!(edit.api_key.as_deref(), Some("test-key"));
+
+        let storage = tempfile::tempdir().unwrap();
+        tauri::async_runtime::block_on(check_connection(
+            image_config,
+            endpoint,
+            storage.path().to_owned(),
+        ))
+        .unwrap();
+        server.join().unwrap();
     }
 
     #[test]

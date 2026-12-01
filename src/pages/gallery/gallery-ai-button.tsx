@@ -42,7 +42,9 @@ export function GalleryAIButton({
     if (busy || disabled) return;
     setLoading(true);
     try {
-      const models = await invoke<ModelSummary[]>("list_model_configs");
+      const models = (
+        await invoke<ModelSummary[]>("list_model_configs")
+      ).filter((model) => model.kind !== "imageGeneration");
       if (models.length === 1) {
         onAnalyze(models[0].id);
       } else if (models.length > 1) {

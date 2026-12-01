@@ -106,6 +106,7 @@ export function paintVoiceWaveform(
 export function drawVoiceWaveform(
   canvas: HTMLCanvasElement,
   analyser: AnalyserNode,
+  { card = false } = {},
 ) {
   const context = canvas.getContext("2d");
   if (!context) return () => {};
@@ -147,7 +148,7 @@ export function drawVoiceWaveform(
     }
 
     const energy = motion.matches || level < 0.01 ? 0 : level;
-    paintVoiceWaveform(context, { time, energy, bands });
+    paintVoiceWaveform(context, { time, energy, bands, card });
     frame = requestAnimationFrame(paint);
   }
 

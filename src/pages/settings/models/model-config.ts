@@ -17,14 +17,28 @@ export const protocols = {
     baseUrl: "https://api.anthropic.com/v1",
     icon: anthropicIcon,
   },
+  bailianImage: {
+    label: "阿里云百炼 · 文生图",
+    endpoint: "/images/generations",
+    baseUrl:
+      "https://{WorkspaceId}.cn-beijing.maas.aliyuncs.com/compatible-mode/v1",
+    icon: null,
+  },
 } as const;
 
-export type Protocol = keyof typeof protocols;
+export type ModelOption = keyof typeof protocols;
+
+export const bailianImageModel = "qwen-image-3.0";
 
 export type ModelSummary = {
   id: number;
-  protocol: Protocol;
+  protocol: "openai" | "anthropic";
+  kind: "chat" | "imageGeneration";
   baseUrl: string;
   modelName: string;
   hasApiKey: boolean;
 };
+
+export function modelOption(model: ModelSummary): ModelOption {
+  return model.kind === "imageGeneration" ? "bailianImage" : model.protocol;
+}

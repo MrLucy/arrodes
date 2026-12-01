@@ -1,54 +1,222 @@
 import "./notes.css";
 
+import type { Editor } from "@tiptap/react";
 import { Plus, Podcast, Search, Sparkles, X } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 import { NoteAiPanel } from "./ai-panel";
+import { MarkdownEditor } from "./markdown-editor";
+import {
+  countWords,
+  formatNoteTime,
+  type Note,
+  type NoteDraft,
+  type NoteSummary,
+  summarize,
+  toSummary,
+} from "./note";
+import { createNote, getNote, listNotes, saveNote } from "./notes-api";
 import { NotePodcastPanel } from "./podcast-panel";
 
-const placeholderNotes = [
-  {
-    id: "note-1",
-    title: "项目启动会记录",
-    snippet: "本周目标、负责人和时间节点…",
-    time: "10:24",
-  },
-  {
-    id: "note-2",
-    title: "灵感速记",
-    snippet: "关于笔记与录音联动的几个想法…",
-    time: "昨天",
-  },
-  {
-    id: "note-3",
-    title: "读书笔记 · 深度工作",
-    snippet: "专注力是一种可训练的能力…",
-    time: "周一",
-  },
-  {
-    id: "note-4",
-    title: "周报草稿",
-    snippet: "本周完成度与下周计划…",
-    time: "11/24",
-  },
-];
+const SAVE_DELAY = 700;
 
 type PanelView = "ai" | "podcast";
+type SaveStatus = "idle" | "saving" | "saved" | "error";
 
 const panelTitles: Record<PanelView, string> = {
   ai: "AI 助手",
   podcast: "播客",
 };
 
+const statusLabels: Record<SaveStatus, string> = {
+  idle: "",
+  saving: "保存中…",
+  saved: "已保存",
+  error: "保存失败",
+};
+
 export function NotesPage() {
   const [panelView, setPanelView] = useState<PanelView | null>(null);
   const [query, setQuery] = useState("");
+  const [notes, setNotes] = useState<NoteSummary[]>([]);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [note, setNote] = useState<Note | null>(null);
+  const [editor, setEditor] = useState<Editor | null>(null);
+  const [draft, setDraft] = useState<NoteDraft | null>(null);
+  const [status, setStatus] = useState<SaveStatus>("idle");
+  const [error, setError] = useState("");
+  const [loadingList, setLoadingList] = useState(true);
+  const [creating, setCreating] = useState(false);
   const panelId = useId();
   const searchInput = useRef<HTMLInputElement>(null);
   const panelOpen = panelView !== null;
+
+  const dirty =
+    draft !== null &&
+    note !== null &&
+    (draft.content !== note.content || draft.title.trim() !== note.title);
+
+  const latestDraft = useRef(draft);
+  const latestDirty = useRef(false);
+  const saveTimer = useRef<number | undefined>(undefined);
+  const pendingSave = useRef<{ job: NoteDraft; result: Promise<void> } | null>(
+    null,
+  );
+  useEffect(() => {
+    latestDraft.current = draft;
+    latestDirty.current = dirty;
+  }, [dirty, draft]);
+
+  const persist = useCallback((job: NoteDraft) => {
+    const pending = pendingSave.current;
+    if (
+      pending &&
+      pending.job.id === job.id &&
+      pending.job.title === job.title &&
+      pending.job.content === job.content
+    )
+      return pending.result;
+    setStatus("saving");
+    const result = (pending?.result ?? Promise.resolve())
+      .catch(() => {})
+      .then(async () => {
+        try {
+          const saved = await saveNote(job.id, job.title, job.content);
+          setNotes((rows) =>
+            rows.map((row) => (row.id === saved.id ? toSummary(saved) : row)),
+          );
+          setNote((current) => (current?.id === saved.id ? saved : current));
+          if (pendingSave.current?.result === result) setStatus("saved");
+        } catch (cause) {
+          if (pendingSave.current?.result === result) {
+            setError(String(cause));
+            setStatus("error");
+          }
+          throw cause;
+        } finally {
+          if (pendingSave.current?.result === result)
+            pendingSave.current = null;
+        }
+      });
+    pendingSave.current = { job, result };
+    return result;
+  }, []);
+
+  async function saveAiEdit(id: number, content: string, title?: string) {
+    const current = latestDraft.current;
+    if (id !== selectedId || current?.id !== id)
+      throw new Error("当前打开的笔记已切换。");
+    window.clearTimeout(saveTimer.current);
+    const next = { ...current, content, title: title ?? current.title };
+    latestDraft.current = next;
+    latestDirty.current = true;
+    setDraft(next);
+    await persist(next);
+  }
+
+  useEffect(() => {
+    let cancelled = false;
+    listNotes()
+      .then((rows) => {
+        if (cancelled) return;
+        setNotes(rows);
+        setSelectedId(rows[0]?.id ?? null);
+      })
+      .catch((cause: unknown) => {
+        if (!cancelled) setError(String(cause));
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingList(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (selectedId === null) return;
+    let cancelled = false;
+    getNote(selectedId)
+      .then((loaded) => {
+        if (cancelled) return;
+        setNote(loaded);
+        setDraft({
+          id: loaded.id,
+          title: loaded.title,
+          content: loaded.content,
+        });
+        setStatus("idle");
+      })
+      .catch((cause: unknown) => {
+        if (!cancelled) setError(String(cause));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedId]);
+
+  // 输入停顿后自动保存；切走或关闭页面时把未落盘的改动补交。
+  useEffect(() => {
+    if (!draft || !dirty) return;
+    const timer = window.setTimeout(() => {
+      void persist(draft).catch(() => {});
+    }, SAVE_DELAY);
+    saveTimer.current = timer;
+    return () => window.clearTimeout(timer);
+  }, [dirty, draft, persist]);
+
+  useEffect(
+    () => () => {
+      const pending = latestDraft.current;
+      if (!pending || !latestDirty.current) return;
+      void persist(pending).catch(() => {});
+    },
+    [persist],
+  );
+
+  const visibleNotes = useMemo(() => {
+    const keyword = query.trim().toLowerCase();
+    if (!keyword) return notes;
+    return notes.filter(
+      (item) =>
+        item.title.toLowerCase().includes(keyword) ||
+        item.summary.toLowerCase().includes(keyword),
+    );
+  }, [notes, query]);
+
+  async function selectNote(id: number) {
+    if (id === selectedId) return;
+    if (draft && dirty) await persist(draft).catch(() => {});
+    setSelectedId(id);
+  }
+
+  async function addNote() {
+    if (creating) return;
+    setCreating(true);
+    try {
+      if (draft && dirty) await persist(draft).catch(() => {});
+      const created = await createNote();
+      setNotes((rows) => [toSummary(created), ...rows]);
+      setSelectedId(created.id);
+      setError("");
+    } catch (cause) {
+      setError(String(cause));
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  const statusLabel = statusLabels[status];
 
   return (
     <main
@@ -92,7 +260,14 @@ export function NotesPage() {
             )}
           </div>
 
-          <Button size="sm" title="新建笔记" type="button" variant="default">
+          <Button
+            disabled={creating}
+            onClick={() => void addNote()}
+            size="sm"
+            title="新建笔记"
+            type="button"
+            variant="default"
+          >
             <Plus aria-hidden="true" data-icon="inline-start" />
             新建笔记
           </Button>
@@ -129,61 +304,109 @@ export function NotesPage() {
         </div>
       </header>
 
+      {error && (
+        <p className="notes-error" role="alert">
+          {error}
+        </p>
+      )}
+
       <div className="notes-workspace">
         <aside aria-label="笔记列表" className="notes-list">
           <ul aria-label="笔记条目" className="notes-list-items" role="list">
-            {placeholderNotes.map((note, index) => (
-              <li key={note.id}>
-                <div
+            {visibleNotes.map((item) => (
+              <li key={item.id}>
+                <button
                   className="notes-list-item"
-                  data-active={index === 0 ? "true" : undefined}
+                  data-active={item.id === selectedId ? "true" : undefined}
+                  onClick={() => void selectNote(item.id)}
+                  type="button"
                 >
-                  <div className="notes-list-item-head">
-                    <span className="notes-list-item-title">{note.title}</span>
-                    <span className="notes-list-item-time">{note.time}</span>
-                  </div>
-                  <span className="notes-list-item-snippet">
-                    {note.snippet}
+                  <span className="notes-list-item-head">
+                    <span className="notes-list-item-title">{item.title}</span>
+                    <span className="notes-list-item-time">
+                      {formatNoteTime(item.updatedAt)}
+                    </span>
                   </span>
-                </div>
+                  <span className="notes-list-item-snippet">
+                    {summarize(item)}
+                  </span>
+                </button>
               </li>
             ))}
           </ul>
+          {!loadingList && visibleNotes.length === 0 && (
+            <p className="notes-list-empty">
+              {query ? "没有匹配的笔记" : "还没有笔记"}
+            </p>
+          )}
         </aside>
 
         <section aria-label="笔记内容" className="notes-content">
-          <div className="notes-document">
-            <span className="notes-document-title">项目启动会记录</span>
-            <div className="notes-document-meta">
-              <span>更新于 10:24</span>
-              <span aria-hidden="true">·</span>
-              <span>524 字</span>
+          {draft && note && note.id === selectedId ? (
+            <div className="notes-document">
+              <input
+                aria-label="笔记标题"
+                className="notes-title-input"
+                maxLength={80}
+                onChange={(event) =>
+                  setDraft({ ...draft, title: event.target.value })
+                }
+                placeholder="未命名"
+                value={draft.title}
+              />
+              <div className="notes-document-meta">
+                <span>更新于 {formatNoteTime(note.updatedAt)}</span>
+                <span aria-hidden="true">·</span>
+                <span>{countWords(draft.content)} 字</span>
+                <span
+                  aria-live="polite"
+                  className={cn(
+                    "notes-save-status",
+                    status === "error" && "text-destructive",
+                  )}
+                >
+                  {statusLabel}
+                </span>
+              </div>
+              <MarkdownEditor
+                imageDirectory={note.imageDirectory}
+                initialContent={draft.content}
+                key={note.id}
+                onChange={(content) =>
+                  setDraft((current) =>
+                    current?.id === note.id && current.content !== content
+                      ? { ...current, content }
+                      : current,
+                  )
+                }
+                onEditorChange={setEditor}
+                title={draft.title}
+              />
             </div>
-            <div aria-hidden="true" className="notes-document-body">
-              <span className="notes-placeholder-block h-3 w-11/12" />
-              <span className="notes-placeholder-block h-3 w-10/12" />
-              <span className="notes-placeholder-block h-3 w-full" />
-              <span className="notes-placeholder-block h-3 w-9/12" />
-              <span className="notes-placeholder-block h-3 w-8/12" />
-              <span className="notes-placeholder-block h-3 w-11/12" />
-              <span className="notes-placeholder-block h-3 w-7/12" />
+          ) : (
+            <div className="notes-empty">
+              {loadingList
+                ? "正在加载笔记…"
+                : notes.length === 0
+                  ? "还没有笔记，点击「新建笔记」开始。"
+                  : selectedId !== null && draft?.id !== selectedId
+                    ? "正在打开笔记…"
+                    : "选择左侧的笔记查看内容。"}
             </div>
-          </div>
+          )}
         </section>
 
         <aside
           aria-hidden={!panelOpen}
           aria-label={panelView ? panelTitles[panelView] : "右侧面板"}
-          className={cn(
-            "notes-panel shrink-0 overflow-hidden",
-            panelOpen ? "w-96" : "w-0",
-          )}
+          className="notes-panel shrink-0 overflow-hidden"
+          data-open={panelOpen}
           id={panelId}
           inert={!panelOpen}
         >
           <div
             className={cn(
-              "notes-panel-inner flex w-96 flex-col",
+              "notes-panel-inner flex flex-col",
               panelOpen ? "translate-x-0" : "translate-x-full",
             )}
           >
@@ -191,7 +414,15 @@ export function NotesPage() {
               <h2>{panelView ? panelTitles[panelView] : ""}</h2>
             </div>
 
-            {panelView === "ai" && <NoteAiPanel />}
+            {panelView === "ai" && (
+              <NoteAiPanel
+                editor={draft?.id === selectedId ? editor : null}
+                key={selectedId}
+                loadingNote={selectedId !== null && draft?.id !== selectedId}
+                note={draft?.id === selectedId ? draft : null}
+                onSaveEdit={saveAiEdit}
+              />
+            )}
             {panelView === "podcast" && <NotePodcastPanel />}
           </div>
         </aside>

@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 
 import { SettingsPage } from "../settings-page";
-import { type ModelSummary, protocols } from "./model-config";
+import { modelOption, type ModelSummary, protocols } from "./model-config";
 import { ModelConfigForm } from "./model-form";
 import { SpeechRecognitionSettings } from "./speech-recognition-settings";
 
@@ -47,7 +47,7 @@ export function ModelConfigPage() {
 
   return (
     <SettingsPage
-      description="管理大模型和语音识别服务的接口与凭据。"
+      description="管理对话、文生图和语音识别服务的接口与凭据。"
       title="模型配置"
     >
       {!desktop && (
@@ -122,7 +122,7 @@ export function ModelConfigPage() {
                       {model.modelName}
                     </span>
                     <span className="block text-xs/4 wrap-anywhere text-muted-foreground">
-                      {protocols[model.protocol].label} · {model.baseUrl}
+                      {protocols[modelOption(model)].label} · {model.baseUrl}
                     </span>
                   </span>
                   <ChevronRight

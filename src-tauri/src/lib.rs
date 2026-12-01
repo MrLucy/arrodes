@@ -5,6 +5,7 @@ mod gallery_storage;
 mod image_metadata;
 mod model_config;
 mod notch_panel;
+mod notes;
 mod qwen_asr;
 mod recording_audio;
 mod recordings;
@@ -15,6 +16,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .manage(app_config::StorageLock::default())
         .manage(gallery_storage::GalleryAnalysisLock::default())
+        .manage(model_config::chat::NoteChatRequests::default())
         .manage(recordings::TranscriptionQueue::default())
         .setup(|app| {
             if let Err(error) = gallery_storage::initialize(app.handle()) {
@@ -32,6 +34,7 @@ pub fn run() {
             app_config::open_config_directory,
             deepseek_asr::get_deepseek_asr_config,
             deepseek_asr::update_deepseek_asr_config,
+            deepseek_asr::transcribe_note_dictation,
             gallery_storage::get_gallery_storage,
             gallery_storage::choose_gallery_directory,
             gallery_storage::reset_gallery_directory,
@@ -46,10 +49,18 @@ pub fn run() {
             gallery_storage::get_gallery_photo_histogram,
             gallery_storage::get_gallery_photo_capture_metadata,
             model_config::list_model_configs,
+            model_config::chat::stream_note_chat,
+            model_config::chat::complete_note_chat_edit,
+            model_config::chat::stop_note_chat,
             model_config::save_model_config,
             model_config::delete_model_config,
             model_config::test_model_connection,
             model_config::list_daily_token_usage,
+            notes::list_notes,
+            notes::get_note,
+            notes::create_note,
+            notes::save_note,
+            notes::save_note_image,
             notch_panel::set_notch_panel_visible,
             notch_panel::get_notch_panel_state,
             notch_panel::notch_panel_content_ready,
