@@ -7,6 +7,7 @@ import {
   Images,
   LayoutGrid,
   Mic,
+  NotebookPen,
   Palette,
   Settings,
   Settings2,
@@ -70,7 +71,7 @@ const AppSidebar = ({ inSettings }: { inSettings: boolean }) => {
     <aside
       aria-label={inSettings ? "Arrodes 设置" : "Arrodes 工作台"}
       data-tauri-drag-region
-      className="flex w-36 shrink-0 flex-col border-r border-sidebar-border bg-sidebar pb-3 text-sidebar-foreground sm:w-56"
+      className="flex w-36 shrink-0 flex-col border-r border-sidebar-border bg-sidebar pb-3 text-sidebar-foreground sm:w-48"
     >
       <div
         data-tauri-drag-region
@@ -110,13 +111,6 @@ const AppSidebar = ({ inSettings }: { inSettings: boolean }) => {
         aria-label={inSettings ? "设置菜单" : "主页菜单"}
         className="px-2 sm:px-3"
       >
-        {inSettings && (
-          <ul className="border-b border-sidebar-border pb-2" role="list">
-            <SidebarRow icon={ArrowLeft} to="/">
-              返回工作台
-            </SidebarRow>
-          </ul>
-        )}
         <div className="flex flex-col gap-3 pt-3">
           {inSettings ? (
             <>
@@ -143,6 +137,9 @@ const AppSidebar = ({ inSettings }: { inSettings: boolean }) => {
                 <SidebarRow icon={LayoutGrid} to="/">
                   概览
                 </SidebarRow>
+                <SidebarRow icon={NotebookPen} to="/notes">
+                  笔记
+                </SidebarRow>
               </SidebarGroup>
               <SidebarGroup title="媒体">
                 <SidebarRow icon={Images} to="/gallery">
@@ -156,6 +153,15 @@ const AppSidebar = ({ inSettings }: { inSettings: boolean }) => {
           )}
         </div>
       </nav>
+      {inSettings && (
+        <div className="mt-auto px-2 pt-3 sm:px-3">
+          <ul role="list">
+            <SidebarRow icon={ArrowLeft} to="/">
+              返回工作台
+            </SidebarRow>
+          </ul>
+        </div>
+      )}
     </aside>
   );
 };

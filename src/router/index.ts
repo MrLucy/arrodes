@@ -4,6 +4,7 @@ import { AppLayout } from "@/layout";
 import { GalleryPage } from "@/pages/gallery";
 import { NotFoundPage } from "@/pages/not-found";
 import { NotchPanelPage } from "@/pages/notch-panel";
+import { NotesPage } from "@/pages/notes";
 import { RecordingsPage } from "@/pages/recordings";
 import { SettingsLayout } from "@/pages/settings";
 import { AppearancePage } from "@/pages/settings/appearance";
@@ -18,6 +19,7 @@ export const router = createHashRouter([
     Component: AppLayout,
     children: [
       { path: "gallery", Component: GalleryPage },
+      { path: "notes", Component: NotesPage },
       { path: "recordings", Component: RecordingsPage },
       {
         path: "settings",
