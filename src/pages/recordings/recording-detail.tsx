@@ -69,6 +69,7 @@ export function RecordingDetail({
       ),
     ),
   ].sort((a, b) => a - b);
+  const hasSpeakers = speakerIds.length > 0;
   const canUpgrade =
     speakerTranscriptionConfigured &&
     recording.status === "ready" &&
@@ -324,40 +325,48 @@ export function RecordingDetail({
         aria-labelledby="transcript-heading"
       >
         <header className="recording-transcript-header">
-          <Captions aria-hidden="true" size={16} strokeWidth={1.5} />
-          <h3 id="transcript-heading">转写文本</h3>
-          {canUpgrade && (
-            <Button
-              className="ml-auto"
-              disabled={retrying}
-              onClick={() =>
-                void requestTranscription("transcribe_recording_speakers")
-              }
-              size="xs"
-              type="button"
-              variant="outline"
-            >
-              按说话人重新转写
-            </Button>
-          )}
-          {transcribing && (
-            <span className="recording-transcript-status" role="status">
-              <LoaderCircle
-                size={13}
-                aria-hidden="true"
-                className="motion-safe:animate-spin"
-              />
-              {recording.status === "queued"
-                ? "等待转写"
-                : recording.usesSpeakerTranscription
-                  ? "正在按说话人转写"
-                  : "正在转写"}
-            </span>
+          <h3 id="transcript-heading">
+            <Captions aria-hidden="true" size={16} strokeWidth={1.5} />
+            转写文本
+          </h3>
+          {(canUpgrade || transcribing || hasSpeakers) && (
+            <div className="recording-transcript-actions">
+              {canUpgrade && (
+                <Button
+                  disabled={retrying}
+                  onClick={() =>
+                    void requestTranscription("transcribe_recording_speakers")
+                  }
+                  size="xs"
+                  type="button"
+                  variant="outline"
+                >
+                  按说话人重新转写
+                </Button>
+              )}
+              {transcribing && (
+                <span className="recording-transcript-status" role="status">
+                  <LoaderCircle
+                    size={13}
+                    aria-hidden="true"
+                    className="motion-safe:animate-spin"
+                  />
+                  {recording.status === "queued"
+                    ? "等待转写"
+                    : recording.usesSpeakerTranscription
+                      ? "正在按说话人转写"
+                      : "正在转写"}
+                </span>
+              )}
+              {hasSpeakers && (
+                <RecordingSpeakers
+                  recording={recording}
+                  speakerIds={speakerIds}
+                />
+              )}
+            </div>
           )}
         </header>
-        {speakerIds.length > 0 && (
-          <RecordingSpeakers recording={recording} speakerIds={speakerIds} />
-        )}
         {retryError && recording.status !== "failed" && (
           <p className="recording-transcript-message" role="alert">
             {retryError}

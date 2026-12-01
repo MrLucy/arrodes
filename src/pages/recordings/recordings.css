@@ -322,19 +322,30 @@
 }
 
 .recording-transcript-header h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   font-size: 0.875rem;
   font-weight: 600;
 }
 
-.recording-transcript-header > svg {
+.recording-transcript-header h3 svg {
   color: var(--muted-foreground);
+}
+
+.recording-transcript-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-inline-start: auto;
 }
 
 .recording-transcript-status {
   display: flex;
   align-items: center;
   gap: 0.25rem;
-  margin-inline-start: auto;
   color: var(--muted-foreground);
   font-size: 0.75rem;
 }
@@ -359,24 +370,6 @@
 .recordings-error {
   padding-inline: 1rem;
   color: var(--destructive);
-}
-
-.recording-speakers {
-  align-self: start;
-  width: min(100%, 21rem);
-  padding: 0.25rem 0.5rem 0.5rem;
-  color: var(--muted-foreground);
-  font-size: 0.75rem;
-}
-
-.recording-speakers summary {
-  width: fit-content;
-  cursor: pointer;
-}
-
-.recording-speakers summary:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
 }
 
 .recording-lyrics {
