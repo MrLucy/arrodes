@@ -1,0 +1,55 @@
+@property --upload-wave-radius {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 1px;
+}
+
+.top-upload-dots {
+  background: radial-gradient(circle, #fff1 0.75px, transparent 1px) center /
+    10px 10px;
+  mask-image: radial-gradient(ellipse at center, #0008, transparent 90%);
+}
+
+.top-upload-drag-highlight {
+  background: radial-gradient(circle, #fff4 0.9px, transparent 1.2px) center /
+    10px 10px;
+  mask-image: radial-gradient(
+    circle at var(--upload-x, 50%) var(--upload-y, 50%),
+    #000,
+    transparent 140px
+  );
+}
+
+.top-upload-wave {
+  background:
+    radial-gradient(circle, #508cff 1px, transparent 1.55px) center / 10px 10px,
+    radial-gradient(
+      circle at var(--upload-x, 50%) var(--upload-y, 50%),
+      #284c84,
+      transparent 67%
+    );
+  mask-image: radial-gradient(
+    circle at var(--upload-x, 50%) var(--upload-y, 50%),
+    transparent max(0px, calc(var(--upload-wave-radius) - 64px)),
+    #000 var(--upload-wave-radius),
+    transparent calc(var(--upload-wave-radius) + 32px)
+  );
+}
+
+@keyframes top-upload-wave {
+  0% {
+    --upload-wave-radius: 8px;
+
+    opacity: 0;
+  }
+
+  20% {
+    opacity: 1;
+  }
+
+  100% {
+    --upload-wave-radius: 570px;
+
+    opacity: 0;
+  }
+}

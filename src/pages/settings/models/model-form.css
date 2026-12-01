@@ -1,0 +1,89 @@
+.model-config-card {
+  --model-card-inline-padding: 14px;
+
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) * 1.4);
+}
+
+.model-config-protocols,
+.model-config-field,
+.model-config-actions {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px var(--model-card-inline-padding);
+}
+
+.model-config-options {
+  display: grid;
+  gap: 8px;
+}
+
+.model-config-option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 9px 10px;
+  background: color-mix(in oklab, var(--card), var(--foreground) 4%);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.model-config-option:has(:enabled) {
+  cursor: pointer;
+}
+
+.model-config-option:has(:checked) {
+  background: var(--muted);
+  border-color: var(--ring);
+}
+
+.model-config-option:has(:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.model-config-indicator {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--input);
+  border-radius: 50%;
+}
+
+.model-config-option input:checked ~ .model-config-indicator {
+  color: #fff;
+  background: #16834b;
+  border-color: transparent;
+}
+
+.model-config-field {
+  align-items: center;
+  column-gap: 16px;
+}
+
+.model-config-card > * + *,
+.model-config-field + .model-config-field {
+  border-block-start: 1px solid var(--border);
+}
+
+.model-config-field label + p {
+  margin-block-start: 2px;
+}
+
+@container settings (min-width: 24rem) {
+  .model-config-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container settings (min-width: 32rem) {
+  .model-config-field {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+}

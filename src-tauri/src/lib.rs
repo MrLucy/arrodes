@@ -1,0 +1,73 @@
+mod app_config;
+mod database;
+mod deepseek_asr;
+mod gallery_storage;
+mod image_metadata;
+mod model_config;
+mod notch_panel;
+mod qwen_asr;
+mod recording_audio;
+mod recordings;
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .manage(app_config::StorageLock::default())
+        .manage(gallery_storage::GalleryAnalysisLock::default())
+        .manage(recordings::TranscriptionQueue::default())
+        .setup(|app| {
+            if let Err(error) = gallery_storage::initialize(app.handle()) {
+                eprintln!("{error}");
+            }
+            if let Err(error) = model_config::initialize(app.handle()) {
+                eprintln!("{error}");
+            }
+            recordings::schedule(app.handle(), true, true);
+            #[cfg(target_os = "macos")]
+            notch_panel::initialize(app.handle())?;
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            app_config::open_config_directory,
+            deepseek_asr::get_deepseek_asr_config,
+            deepseek_asr::update_deepseek_asr_config,
+            gallery_storage::get_gallery_storage,
+            gallery_storage::choose_gallery_directory,
+            gallery_storage::reset_gallery_directory,
+            gallery_storage::open_gallery_directory,
+            gallery_storage::list_gallery_images,
+            gallery_storage::create_gallery_folder,
+            gallery_storage::move_gallery_image,
+            gallery_storage::analyze_gallery_folder,
+            gallery_storage::apply_gallery_analysis,
+            gallery_storage::get_gallery_photo_tags,
+            gallery_storage::set_gallery_photo_tags,
+            gallery_storage::get_gallery_photo_histogram,
+            gallery_storage::get_gallery_photo_capture_metadata,
+            model_config::list_model_configs,
+            model_config::save_model_config,
+            model_config::delete_model_config,
+            model_config::test_model_connection,
+            model_config::list_daily_token_usage,
+            notch_panel::set_notch_panel_visible,
+            notch_panel::get_notch_panel_state,
+            notch_panel::notch_panel_content_ready,
+            notch_panel::take_notch_drops,
+            notch_panel::pick_notch_upload,
+            qwen_asr::get_qwen_asr_config,
+            qwen_asr::update_qwen_asr_config,
+            recordings::save_recording,
+            recordings::get_recording_library,
+            recordings::create_recording_group,
+            recordings::rename_recording_group,
+            recordings::move_recording_to_group,
+            recordings::rename_recording,
+            recordings::get_recording_waveform,
+            recordings::retry_recording_transcription,
+            recordings::transcribe_recording_speakers,
+            recordings::rename_recording_speaker,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running Arrodes");
+}

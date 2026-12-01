@@ -1,0 +1,4 @@
+package-lock.json
+dist/
+src-tauri/gen/
+src-tauri/target/

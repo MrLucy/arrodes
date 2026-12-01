@@ -1,0 +1,343 @@
+import { ContextMenu } from "@base-ui/react/context-menu";
+import {
+  Check,
+  ChevronRight,
+  FolderInput,
+  Maximize,
+  Trash2,
+} from "lucide-react";
+import {
+  type CSSProperties,
+  type PointerEvent,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+
+import { LoadingImage } from "@/components/loading-image";
+
+export type GalleryImage = {
+  src: string;
+  title: string;
+  aspectRatio: number;
+  previewSrc?: string;
+  position?: string;
+};
+
+type ImageMove<T> = {
+  targets: (image: T) => readonly { folder: string | null; label: string }[];
+  onSelect: (
+    image: T,
+    folder: string | null,
+    trigger: HTMLButtonElement,
+  ) => void;
+  onPointerDown: (event: PointerEvent<HTMLButtonElement>, image: T) => void;
+};
+
+type ImageGalleryProps<T extends GalleryImage> = {
+  images: readonly T[];
+  layout: "justified" | "grid";
+  thumbnailSize: number;
+  move?: ImageMove<T>;
+  selection?: {
+    disabled: boolean;
+    selected: ReadonlySet<string>;
+    onToggle: (image: T) => void;
+  };
+  onImageAction: (
+    action: ImageAction,
+    image: T,
+    trigger: HTMLButtonElement,
+  ) => void;
+};
+
+type ImageAction = "preview" | "delete";
+
+const gap = 12;
+const menuItem =
+  "flex h-8 cursor-default items-center gap-2 rounded-md px-2 text-sm outline-none data-disabled:opacity-50 data-highlighted:bg-accent data-highlighted:text-accent-foreground [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:stroke-[1.65]";
+const menuPopup =
+  "w-40 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg outline-none";
+
+function GalleryTile<T extends GalleryImage>({
+  image,
+  move,
+  onImageAction,
+  selection,
+}: {
+  image: T;
+  move?: ImageMove<T>;
+  onImageAction: ImageGalleryProps<T>["onImageAction"];
+  selection?: ImageGalleryProps<T>["selection"];
+}) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const actionChosen = useRef(false);
+  const moveTargets = move?.targets(image) ?? [];
+  const selected = selection?.selected.has(image.src) ?? false;
+
+  function choose(action: ImageAction) {
+    if (!trigger.current) return;
+    actionChosen.current = true;
+    onImageAction(action, image, trigger.current);
+  }
+
+  return (
+    <>
+      <LoadingImage
+        alt={image.title}
+        objectPosition={image.position}
+        previewSrc={image.previewSrc}
+        src={image.src}
+      />
+      {selection ? (
+        <button
+          aria-label={`选择「${image.title}」`}
+          aria-pressed={selected}
+          className="group absolute inset-0 cursor-pointer rounded-md border-2 border-transparent outline-none hover:border-foreground/50 focus-visible:border-ring aria-pressed:border-primary"
+          disabled={selection.disabled}
+          onClick={() => selection.onToggle(image)}
+          type="button"
+        >
+          <span className="absolute top-1.5 right-1.5 grid size-5 place-items-center rounded border border-ring bg-background/90 text-foreground group-aria-pressed:border-primary group-aria-pressed:bg-primary group-aria-pressed:text-primary-foreground">
+            {selected && <Check aria-hidden="true" className="size-3.5" />}
+          </span>
+        </button>
+      ) : (
+        <ContextMenu.Root
+          onOpenChange={(open) => {
+            if (open) actionChosen.current = false;
+          }}
+        >
+          <ContextMenu.Trigger className="absolute inset-0">
+            <button
+              ref={trigger}
+              aria-keyshortcuts="Shift+F10"
+              aria-label={`预览${image.title}`}
+              className="block size-full cursor-zoom-in rounded-md outline-1 -outline-offset-1 outline-transparent motion-safe:transition-[outline-color] hover:outline-foreground/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+              onClick={() => choose("preview")}
+              onPointerDown={(event) => move?.onPointerDown(event, image)}
+              onKeyDown={(event) => {
+                if (
+                  event.key !== "ContextMenu" &&
+                  !(event.shiftKey && event.key === "F10")
+                )
+                  return;
+
+                event.preventDefault();
+                const bounds = event.currentTarget.getBoundingClientRect();
+                event.currentTarget.dispatchEvent(
+                  new MouseEvent("contextmenu", {
+                    bubbles: true,
+                    cancelable: true,
+                    button: 2,
+                    clientX: bounds.left + bounds.width / 2,
+                    clientY: bounds.top + bounds.height / 2,
+                  }),
+                );
+              }}
+              title={image.title}
+              type="button"
+            />
+          </ContextMenu.Trigger>
+          <ContextMenu.Portal>
+            <ContextMenu.Positioner className="z-30">
+              <ContextMenu.Popup
+                aria-label="图片操作"
+                className={menuPopup}
+                finalFocus={() =>
+                  actionChosen.current ? false : trigger.current
+                }
+              >
+                <ContextMenu.Item
+                  className={menuItem}
+                  onClick={() => choose("preview")}
+                >
+                  <Maximize aria-hidden="true" />
+                  预览
+                </ContextMenu.Item>
+                {move && (
+                  <ContextMenu.SubmenuRoot>
+                    <ContextMenu.SubmenuTrigger
+                      className={menuItem}
+                      disabled={!moveTargets.length}
+                    >
+                      <FolderInput aria-hidden="true" />
+                      移动到
+                      <ChevronRight aria-hidden="true" className="ml-auto" />
+                    </ContextMenu.SubmenuTrigger>
+                    <ContextMenu.Portal>
+                      <ContextMenu.Positioner
+                        className="z-30"
+                        side="right"
+                        align="start"
+                        sideOffset={4}
+                      >
+                        <ContextMenu.Popup
+                          aria-label="移动到文件夹"
+                          className={menuPopup}
+                          style={{
+                            maxHeight: "var(--available-height)",
+                            overflowY: "auto",
+                          }}
+                        >
+                          {moveTargets.map(({ folder, label }) => (
+                            <ContextMenu.Item
+                              className={menuItem}
+                              key={folder ?? ""}
+                              onClick={() => {
+                                if (trigger.current) {
+                                  move.onSelect(image, folder, trigger.current);
+                                }
+                              }}
+                            >
+                              <span className="truncate" title={label}>
+                                {label}
+                              </span>
+                            </ContextMenu.Item>
+                          ))}
+                        </ContextMenu.Popup>
+                      </ContextMenu.Positioner>
+                    </ContextMenu.Portal>
+                  </ContextMenu.SubmenuRoot>
+                )}
+                <ContextMenu.Separator className="my-1 h-px bg-border" />
+                <ContextMenu.Item
+                  className={`${menuItem} text-destructive data-highlighted:bg-destructive/10 data-highlighted:text-destructive`}
+                  onClick={() => choose("delete")}
+                >
+                  <Trash2 aria-hidden="true" />
+                  删除
+                </ContextMenu.Item>
+              </ContextMenu.Popup>
+            </ContextMenu.Positioner>
+          </ContextMenu.Portal>
+        </ContextMenu.Root>
+      )}
+    </>
+  );
+}
+
+function arrangeRows<T extends GalleryImage>(
+  images: readonly T[],
+  width: number,
+  thumbnailSize: number,
+) {
+  const targetHeight = Math.min(thumbnailSize, width / 1.8);
+  const rows: { images: T[]; height: number; fill: boolean }[] = [];
+  let row: T[] = [];
+  let ratio = 0;
+
+  function addRow(last = false) {
+    const height = (width - gap * (row.length - 1)) / ratio;
+    rows.push({
+      images: row,
+      height: last ? Math.min(height, targetHeight * 1.2) : height,
+      fill: !last || height <= targetHeight * 1.2,
+    });
+    row = [];
+    ratio = 0;
+  }
+
+  for (const image of images) {
+    const currentWidth =
+      ratio * targetHeight + gap * Math.max(0, row.length - 1);
+    const nextWidth = currentWidth + image.aspectRatio * targetHeight + gap;
+
+    if (row.length && nextWidth - width > width - currentWidth) {
+      addRow();
+    }
+
+    row.push(image);
+    ratio += image.aspectRatio;
+  }
+
+  if (row.length) addRow(true);
+
+  return rows;
+}
+
+export function ImageGallery<T extends GalleryImage>({
+  images,
+  layout,
+  thumbnailSize,
+  move,
+  onImageAction,
+  selection,
+}: ImageGalleryProps<T>) {
+  const viewport = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+
+  useEffect(() => {
+    const element = viewport.current;
+    if (!element) return;
+
+    const observer = new ResizeObserver(([entry]) => {
+      setWidth(entry.contentRect.width);
+    });
+    observer.observe(element);
+
+    return () => observer.disconnect();
+  }, []);
+
+  const tileClassName = "relative min-w-0 overflow-hidden rounded-md bg-muted";
+
+  return (
+    <div
+      ref={viewport}
+      aria-label="图片"
+      className="min-w-0"
+      role="region"
+      style={{ "--image-gallery-gap": `${gap}px` } as CSSProperties}
+    >
+      {layout === "grid" ? (
+        <ul
+          className="grid gap-(--image-gallery-gap)"
+          style={{
+            gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${thumbnailSize * 0.8}px), 1fr))`,
+          }}
+        >
+          {images.map((image) => (
+            <li className={`${tileClassName} aspect-square`} key={image.src}>
+              <GalleryTile
+                image={image}
+                move={move}
+                onImageAction={onImageAction}
+                selection={selection}
+              />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="flex flex-col gap-(--image-gallery-gap)">
+          {width > 0 &&
+            arrangeRows(images, width, thumbnailSize).map((row) => (
+              <ul
+                className="flex gap-(--image-gallery-gap)"
+                key={row.images[0].src}
+                style={{ height: row.height }}
+              >
+                {row.images.map((image) => (
+                  <li
+                    className={tileClassName}
+                    key={image.src}
+                    style={
+                      row.fill
+                        ? { flex: image.aspectRatio }
+                        : { width: row.height * image.aspectRatio }
+                    }
+                  >
+                    <GalleryTile
+                      image={image}
+                      move={move}
+                      onImageAction={onImageAction}
+                      selection={selection}
+                    />
+                  </li>
+                ))}
+              </ul>
+            ))}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,203 @@
+import { Channel, convertFileSrc, invoke, isTauri } from "@tauri-apps/api/core";
+
+import {
+  type GalleryImageFile,
+  type GalleryPhoto,
+  type PhotoTag,
+} from "./photos";
+
+export const defaultGalleryColor = "#418fbd";
+
+const removedPhotosKey = "arrodes.gallery.removed";
+
+export type GalleryFolder = {
+  name: string;
+  color: string | null;
+  directory: string;
+};
+
+export type PhotoCaptureMetadata = {
+  make: string | null;
+  model: string | null;
+  lens: string | null;
+  capturedAt: string | null;
+  utcOffset: string | null;
+  location: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  aperture: number | null;
+  exposureSeconds: number | null;
+  iso: number | null;
+  focalLengthMm: number | null;
+};
+
+type DirectoryListing = {
+  directory: string;
+  rootDirectory: string;
+  isDefault: boolean;
+  folders: GalleryFolder[];
+  folder: string | null;
+  files: GalleryImageFile[];
+};
+
+export type GalleryLibrary = {
+  photos: readonly GalleryPhoto[];
+  folders: readonly GalleryFolder[];
+  folder: string | null;
+  directory: string;
+  rootDirectory: string;
+};
+
+export type GalleryAnalysisProgress = {
+  done: number;
+  total: number;
+};
+
+export type GalleryAnalysisFailure = {
+  path: string;
+  message: string;
+};
+
+type ImageRevision = { bytes: number; stamp: string };
+
+export type GalleryAnalysisSuggestion = {
+  path: string;
+  revision: ImageRevision;
+  tags: string[];
+  existingTags: PhotoTag[];
+  folder: string | null;
+};
+
+export type GalleryAnalysisPreview = {
+  rootDirectory: string;
+  suggestions: GalleryAnalysisSuggestion[];
+  failures: GalleryAnalysisFailure[];
+};
+
+export type GalleryAnalysisDestination =
+  { kind: "keep" } | { kind: "root" } | { kind: "folder"; name: string };
+
+export type GalleryAnalysisChange = Pick<
+  GalleryAnalysisSuggestion,
+  "path" | "revision" | "tags"
+> & {
+  destination: GalleryAnalysisDestination;
+};
+
+type GalleryAnalysisReport = {
+  succeeded: number;
+  moved: number;
+  failures: GalleryAnalysisFailure[];
+};
+
+export const isBrowserGallery = !isTauri();
+
+export async function loadGalleryLibrary(
+  requestedFolder: string | null,
+): Promise<GalleryLibrary> {
+  const { directory, rootDirectory, isDefault, files, folders, folder } =
+    await invoke<DirectoryListing>("list_gallery_images", {
+      folder: requestedFolder,
+    });
+  return {
+    photos: files.map((file) => ({
+      ...file,
+      title: file.filename,
+      aspectRatio: file.width / file.height,
+      src: convertFileSrc(file.path),
+      removedKey:
+        isDefault && file.directory === rootDirectory
+          ? removedPhotosKey
+          : `${removedPhotosKey}:${file.directory}`,
+    })),
+    folders,
+    folder,
+    directory,
+    rootDirectory,
+  };
+}
+
+export function createGalleryFolder(
+  name: string,
+  color: string,
+): Promise<string> {
+  return invoke("create_gallery_folder", { name, color });
+}
+
+export function moveGalleryImage(
+  path: string,
+  folder: string | null,
+): Promise<void> {
+  return invoke("move_gallery_image", { path, folder });
+}
+
+export function analyzeGalleryFolder(
+  library: GalleryLibrary,
+  photos: readonly GalleryPhoto[],
+  modelId: number,
+  selectedOnly: boolean,
+  onProgress: (progress: GalleryAnalysisProgress) => void,
+): Promise<GalleryAnalysisPreview> {
+  const progress = new Channel<GalleryAnalysisProgress>(onProgress);
+  return invoke("analyze_gallery_folder", {
+    request: {
+      directory: library.directory,
+      folder: library.folder,
+      paths: photos.map(({ path }) => path),
+      modelId,
+      selectedOnly,
+    },
+    progress,
+  });
+}
+
+export function applyGalleryAnalysis(
+  rootDirectory: string,
+  changes: GalleryAnalysisChange[],
+): Promise<GalleryAnalysisReport> {
+  return invoke("apply_gallery_analysis", {
+    request: { rootDirectory, changes },
+  });
+}
+
+export function readRemovedPhotos(key: string): string[] {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
+    return Array.isArray(saved)
+      ? saved.filter((value): value is string => typeof value === "string")
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+export function readGalleryRemovals(photos: readonly GalleryPhoto[]) {
+  const keys = new Set(photos.map(({ removedKey }) => removedKey));
+  const removals = new Map<string, string[]>();
+  for (const key of keys) {
+    removals.set(key, readRemovedPhotos(key));
+  }
+  return removals;
+}
+
+export function savePhotoTags(
+  photo: GalleryPhoto,
+  tags: PhotoTag[],
+  previousTags: readonly PhotoTag[],
+): Promise<PhotoTag[]> {
+  return invoke("set_gallery_photo_tags", {
+    path: photo.path,
+    tags,
+    previousTags,
+  });
+}
+
+export function loadPhotoHistogram(path: string): Promise<number[][] | null> {
+  return invoke("get_gallery_photo_histogram", { path });
+}
+
+export function loadPhotoCaptureMetadata(
+  path: string,
+): Promise<PhotoCaptureMetadata | null> {
+  return invoke("get_gallery_photo_capture_metadata", { path });
+}

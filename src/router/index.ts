@@ -1,0 +1,35 @@
+import { createHashRouter } from "react-router";
+
+import { AppLayout } from "@/layout";
+import { GalleryPage } from "@/pages/gallery";
+import { NotFoundPage } from "@/pages/not-found";
+import { NotchPanelPage } from "@/pages/notch-panel";
+import { RecordingsPage } from "@/pages/recordings";
+import { SettingsLayout } from "@/pages/settings";
+import { AppearancePage } from "@/pages/settings/appearance";
+import { ConfigurationPage } from "@/pages/settings/configuration";
+import { ModelConfigPage } from "@/pages/settings/models";
+import { UsagePage } from "@/pages/settings/usage";
+
+export const router = createHashRouter([
+  { path: "/top-panel", Component: NotchPanelPage },
+  {
+    path: "/",
+    Component: AppLayout,
+    children: [
+      { path: "gallery", Component: GalleryPage },
+      { path: "recordings", Component: RecordingsPage },
+      {
+        path: "settings",
+        Component: SettingsLayout,
+        children: [
+          { index: true, Component: ConfigurationPage },
+          { path: "appearance", Component: AppearancePage },
+          { path: "models", Component: ModelConfigPage },
+          { path: "usage", Component: UsagePage },
+        ],
+      },
+      { path: "*", Component: NotFoundPage },
+    ],
+  },
+]);

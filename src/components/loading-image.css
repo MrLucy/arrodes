@@ -1,0 +1,12 @@
+[data-image-state="loaded"] .loading-image-overlay {
+  opacity: 0;
+  visibility: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .loading-image-overlay {
+    transition:
+      opacity 160ms cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 160ms;
+  }
+}

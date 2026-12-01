@@ -1,0 +1,454 @@
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
+use serde::{Deserialize, Serialize};
+
+use crate::image_metadata::{CaptureMetadata, ImageMetadata};
+
+#[derive(Debug, Deserialize, PartialEq, Serialize)]
+pub struct PhotoTag {
+    pub name: String,
+    pub color: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GalleryImageFile {
+    pub path: PathBuf,
+    pub directory: PathBuf,
+    pub filename: String,
+    pub bytes: u64,
+    pub width: u32,
+    pub height: u32,
+    pub resolution: String,
+    pub uploaded: bool,
+    pub tags: Vec<PhotoTag>,
+    pub captured_at: Option<String>,
+    pub imported_at: Option<String>,
+    #[serde(skip)]
+    pub needs_capture_metadata: bool,
+}
+
+#[derive(Serialize)]
+pub struct DailyTokenUsage {
+    pub day: String,
+    pub tokens: i64,
+}
+
+const SCHEMA: &str = "
+    CREATE TABLE IF NOT EXISTS upload_records (
+        id INTEGER PRIMARY KEY,
+        source_path TEXT NOT NULL,
+        filename TEXT NOT NULL,
+        bytes INTEGER NOT NULL CHECK (bytes >= 0),
+        uploaded_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS gallery_images (
+        path TEXT PRIMARY KEY NOT NULL,
+        directory TEXT NOT NULL,
+        filename TEXT NOT NULL,
+        bytes INTEGER NOT NULL CHECK (bytes >= 0),
+        width INTEGER NOT NULL CHECK (width > 0),
+        height INTEGER NOT NULL CHECK (height > 0),
+        resolution TEXT GENERATED ALWAYS AS (width || ' × ' || height) STORED,
+        rgb_histogram TEXT,
+        tags TEXT NOT NULL DEFAULT '[]',
+        file_stamp TEXT NOT NULL,
+        upload_id INTEGER UNIQUE REFERENCES upload_records(id),
+        capture_metadata TEXT
+    );
+
+    CREATE INDEX IF NOT EXISTS gallery_images_directory ON gallery_images(directory);
+
+    CREATE TABLE IF NOT EXISTS daily_token_usage (
+        day TEXT PRIMARY KEY NOT NULL,
+        tokens INTEGER NOT NULL CHECK (tokens >= 0)
+    ) STRICT;
+
+    CREATE TABLE IF NOT EXISTS recording_groups (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL UNIQUE
+    ) STRICT;
+
+    CREATE TABLE IF NOT EXISTS recordings (
+        id INTEGER PRIMARY KEY,
+        name TEXT,
+        group_id INTEGER REFERENCES recording_groups(id) ON DELETE SET NULL,
+        path TEXT NOT NULL UNIQUE,
+        duration_ms INTEGER NOT NULL CHECK (duration_ms > 0),
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        transcript TEXT NOT NULL DEFAULT '',
+        segments TEXT NOT NULL DEFAULT '[]',
+        status TEXT NOT NULL DEFAULT 'queued'
+            CHECK (status IN ('queued', 'transcribing', 'awaiting_config', 'ready', 'failed')),
+        error TEXT
+    ) STRICT;
+
+    CREATE TABLE IF NOT EXISTS recording_speaker_jobs (
+        recording_id INTEGER PRIMARY KEY REFERENCES recordings(id) ON DELETE CASCADE,
+        endpoint TEXT NOT NULL,
+        task_id TEXT
+    ) STRICT;
+
+    CREATE TABLE IF NOT EXISTS recording_speakers (
+        recording_id INTEGER NOT NULL REFERENCES recordings(id) ON DELETE CASCADE,
+        speaker_id INTEGER NOT NULL CHECK (speaker_id >= 0),
+        name TEXT NOT NULL,
+        PRIMARY KEY (recording_id, speaker_id)
+    ) STRICT;
+";
+
+pub fn open(app_data_dir: &Path) -> Result<Connection, String> {
+    fs::create_dir_all(app_data_dir).map_err(|error| error.to_string())?;
+    let mut connection =
+        Connection::open(app_data_dir.join("arrodes.sqlite3")).map_err(db_error)?;
+    connection
+        .busy_timeout(Duration::from_secs(5))
+        .map_err(db_error)?;
+    connection
+        .execute_batch("PRAGMA foreign_keys = ON;")
+        .map_err(db_error)?;
+    connection.execute_batch(SCHEMA).map_err(db_error)?;
+    if !has_column(&connection, "gallery_images", "capture_metadata")?
+        || !has_column(&connection, "recordings", "name")?
+        || !has_column(&connection, "recordings", "group_id")?
+    {
+        let migration = connection
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(db_error)?;
+        if !has_column(&migration, "gallery_images", "capture_metadata")? {
+            migration
+                .execute(
+                    "ALTER TABLE gallery_images ADD COLUMN capture_metadata TEXT",
+                    [],
+                )
+                .map_err(db_error)?;
+        }
+        if !has_column(&migration, "recordings", "name")? {
+            migration
+                .execute("ALTER TABLE recordings ADD COLUMN name TEXT", [])
+                .map_err(db_error)?;
+        }
+        if !has_column(&migration, "recordings", "group_id")? {
+            migration
+                .execute(
+                    "ALTER TABLE recordings ADD COLUMN group_id INTEGER REFERENCES recording_groups(id) ON DELETE SET NULL",
+                    [],
+                )
+                .map_err(db_error)?;
+        }
+        migration.commit().map_err(db_error)?;
+    }
+    Ok(connection)
+}
+
+pub fn record_model_tokens(db: &Connection, tokens: i64) -> Result<(), String> {
+    db.execute(
+        "INSERT INTO daily_token_usage (day, tokens) VALUES (date('now', 'localtime'), ?1)
+         ON CONFLICT(day) DO UPDATE SET tokens = daily_token_usage.tokens + excluded.tokens",
+        [tokens],
+    )
+    .map_err(db_error)?;
+    Ok(())
+}
+
+pub fn recent_model_tokens(db: &Connection) -> Result<Vec<DailyTokenUsage>, String> {
+    let mut query = db
+        .prepare(
+            "WITH RECURSIVE days(day) AS (
+                SELECT date('now', 'localtime', '-29 days')
+                UNION ALL
+                SELECT date(day, '+1 day') FROM days WHERE day < date('now', 'localtime')
+             )
+             SELECT days.day, coalesce(daily_token_usage.tokens, 0)
+             FROM days LEFT JOIN daily_token_usage USING (day)
+             ORDER BY days.day",
+        )
+        .map_err(db_error)?;
+    let rows = query
+        .query_map([], |row| {
+            Ok(DailyTokenUsage {
+                day: row.get(0)?,
+                tokens: row.get(1)?,
+            })
+        })
+        .map_err(db_error)?;
+    rows.collect::<Result<_, _>>().map_err(db_error)
+}
+
+fn has_column(db: &Connection, table: &str, column: &str) -> Result<bool, String> {
+    db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM pragma_table_info(?1) WHERE name = ?2)",
+        [table, column],
+        |row| row.get(0),
+    )
+    .map_err(db_error)
+}
+
+pub fn file_stamp(metadata: &fs::Metadata) -> String {
+    format!("{:?}", metadata.modified().ok())
+}
+
+#[cfg(target_os = "macos")]
+pub fn record_upload(
+    db: &Connection,
+    path: &Path,
+    filename: &str,
+    bytes: u64,
+) -> Result<i64, String> {
+    db.execute(
+        "INSERT INTO upload_records (source_path, filename, bytes) VALUES (?1, ?2, ?3)",
+        params![path_text(path)?, filename, sql_bytes(bytes)?],
+    )
+    .map_err(db_error)?;
+    Ok(db.last_insert_rowid())
+}
+
+pub fn save_image(
+    db: &Connection,
+    path: &Path,
+    filename: &str,
+    file: &fs::Metadata,
+    image: ImageMetadata,
+    tags: &[PhotoTag],
+    upload_id: Option<i64>,
+) -> Result<(), String> {
+    let histogram = image
+        .histogram
+        .as_ref()
+        .map(|channels| {
+            serde_json::to_string(&channels.each_ref().map(|channel| channel.as_slice()))
+        })
+        .transpose()
+        .map_err(|error| error.to_string())?;
+    let tags = serde_json::to_string(tags).map_err(|error| error.to_string())?;
+    let capture = serde_json::to_string(&image.capture).map_err(|error| error.to_string())?;
+    let directory = path.parent().ok_or("无法读取图片所在目录。")?;
+    db.execute(
+        "INSERT INTO gallery_images (
+            path, directory, filename, bytes, width, height, rgb_histogram, tags, file_stamp,
+            upload_id, capture_metadata
+        ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
+        ON CONFLICT(path) DO UPDATE SET
+            bytes = excluded.bytes, width = excluded.width, height = excluded.height,
+            rgb_histogram = excluded.rgb_histogram, file_stamp = excluded.file_stamp,
+            capture_metadata = excluded.capture_metadata",
+        params![
+            path_text(path)?,
+            path_text(directory)?,
+            filename,
+            sql_bytes(file.len())?,
+            image.width,
+            image.height,
+            histogram,
+            tags,
+            file_stamp(file),
+            upload_id,
+            capture
+        ],
+    )
+    .map_err(db_error)?;
+    Ok(())
+}
+
+pub fn indexed_files(
+    db: &Connection,
+    directory: &Path,
+) -> Result<std::collections::HashMap<PathBuf, (u64, String)>, String> {
+    let mut query = db
+        .prepare("SELECT path, bytes, file_stamp FROM gallery_images WHERE directory = ?1")
+        .map_err(db_error)?;
+    let rows = query
+        .query_map([path_text(directory)?], |row| {
+            Ok((
+                PathBuf::from(row.get::<_, String>(0)?),
+                (row.get::<_, i64>(1)? as u64, row.get(2)?),
+            ))
+        })
+        .map_err(db_error)?;
+    rows.collect::<Result<_, _>>().map_err(db_error)
+}
+
+pub fn list_images(
+    db: &Connection,
+    directory: &Path,
+    uploaded_only: bool,
+) -> Result<Vec<GalleryImageFile>, String> {
+    let mut query = db
+        .prepare(
+            "SELECT images.path, images.filename, images.bytes, images.width, images.height,
+                images.resolution, images.upload_id IS NOT NULL, images.tags,
+                images.capture_metadata, uploads.uploaded_at
+             FROM gallery_images AS images
+             LEFT JOIN upload_records AS uploads ON uploads.id = images.upload_id
+             WHERE images.directory = ?1 AND (NOT ?2 OR images.upload_id IS NOT NULL)
+             ORDER BY images.filename, images.path",
+        )
+        .map_err(db_error)?;
+    let rows = query
+        .query_map(params![path_text(directory)?, uploaded_only], |row| {
+            let tags: String = row.get(7)?;
+            let capture: Option<String> = row.get(8)?;
+            Ok(GalleryImageFile {
+                path: PathBuf::from(row.get::<_, String>(0)?),
+                directory: directory.to_path_buf(),
+                filename: row.get(1)?,
+                bytes: row.get::<_, i64>(2)? as u64,
+                width: row.get(3)?,
+                height: row.get(4)?,
+                resolution: row.get(5)?,
+                uploaded: row.get(6)?,
+                tags: serde_json::from_str(&tags).unwrap_or_default(),
+                captured_at: capture
+                    .as_deref()
+                    .and_then(|json| serde_json::from_str::<CaptureMetadata>(json).ok())
+                    .and_then(|metadata| metadata.captured_at),
+                imported_at: row.get(9)?,
+                needs_capture_metadata: capture.is_none(),
+            })
+        })
+        .map_err(db_error)?;
+    rows.collect::<Result<_, _>>().map_err(db_error)
+}
+
+pub fn move_image(
+    db: &Connection,
+    source: &Path,
+    destination: &Path,
+    metadata: &fs::Metadata,
+) -> Result<(), String> {
+    let directory = destination.parent().ok_or("无法读取目标文件夹。")?;
+    // A file removed outside Arrodes may leave an old index at the destination.
+    db.execute(
+        "DELETE FROM gallery_images WHERE path = ?1",
+        [path_text(destination)?],
+    )
+    .map_err(db_error)?;
+    let updated = db
+        .execute(
+            "UPDATE gallery_images SET path = ?1, directory = ?2, file_stamp = ?3 WHERE path = ?4",
+            params![
+                path_text(destination)?,
+                path_text(directory)?,
+                file_stamp(metadata),
+                path_text(source)?
+            ],
+        )
+        .map_err(db_error)?;
+    if updated == 0 {
+        return Err("图片未收录在画廊中。".into());
+    }
+    Ok(())
+}
+
+pub fn is_uploaded_image(db: &Connection, path: &Path) -> Result<bool, String> {
+    db.query_row(
+        "SELECT upload_id IS NOT NULL FROM gallery_images WHERE path = ?1",
+        [path_text(path)?],
+        |row| row.get(0),
+    )
+    .optional()
+    .map(|uploaded| uploaded.unwrap_or(false))
+    .map_err(db_error)
+}
+
+#[cfg(target_os = "macos")]
+pub fn uploaded_image_path(db: &Connection, id: i64) -> Result<PathBuf, String> {
+    db.query_row(
+        "SELECT path FROM gallery_images WHERE upload_id = ?1",
+        [id],
+        |row| row.get::<_, String>(0).map(PathBuf::from),
+    )
+    .optional()
+    .map_err(db_error)?
+    .ok_or_else(|| "上传的图片已不在画廊中。".into())
+}
+
+pub fn photo_tags(db: &Connection, path: &Path) -> Result<Vec<PhotoTag>, String> {
+    let tags: String = db
+        .query_row(
+            "SELECT tags FROM gallery_images WHERE path = ?1",
+            [path_text(path)?],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(db_error)?
+        .ok_or("图片未收录在画廊中。")?;
+    serde_json::from_str(&tags).map_err(|error| error.to_string())
+}
+
+pub fn set_photo_tags(db: &Connection, path: &Path, tags: &[PhotoTag]) -> Result<(), String> {
+    let tags = serde_json::to_string(tags).map_err(|error| error.to_string())?;
+    let updated = db
+        .execute(
+            "UPDATE gallery_images SET tags = ?1 WHERE path = ?2",
+            params![tags, path_text(path)?],
+        )
+        .map_err(db_error)?;
+    if updated == 0 {
+        return Err("图片未收录在画廊中。".into());
+    }
+    Ok(())
+}
+
+pub fn photo_histogram(db: &Connection, path: &Path) -> Result<Option<Vec<Vec<u32>>>, String> {
+    let histogram: Option<String> = db
+        .query_row(
+            "SELECT rgb_histogram FROM gallery_images WHERE path = ?1",
+            [path_text(path)?],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(db_error)?
+        .flatten();
+    histogram
+        .map(|value| serde_json::from_str(&value))
+        .transpose()
+        .map_err(|error| error.to_string())
+}
+
+pub fn photo_capture_metadata(
+    db: &Connection,
+    path: &Path,
+    read_legacy: impl FnOnce() -> Result<Option<CaptureMetadata>, String>,
+) -> Result<Option<CaptureMetadata>, String> {
+    let path = path_text(path)?;
+    let saved: Option<String> = db
+        .query_row(
+            "SELECT capture_metadata FROM gallery_images WHERE path = ?1",
+            [path],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(db_error)?
+        .ok_or("图片未收录在画廊中。")?;
+    if let Some(json) = saved {
+        return serde_json::from_str(&json).map_err(|error| error.to_string());
+    }
+
+    // SQL NULL marks an older row. JSON null records a photo with no capture data.
+    let capture = read_legacy()?;
+    let json = serde_json::to_string(&capture).map_err(|error| error.to_string())?;
+    db.execute(
+        "UPDATE gallery_images SET capture_metadata = ?1 WHERE path = ?2 AND capture_metadata IS NULL",
+        params![json, path],
+    )
+    .map_err(db_error)?;
+    Ok(capture)
+}
+
+pub fn db_error(error: rusqlite::Error) -> String {
+    format!("无法访问 Arrodes 数据库。{error}")
+}
+
+fn path_text(path: &Path) -> Result<&str, String> {
+    path.to_str()
+        .ok_or_else(|| "文件路径包含无法保存的字符。".into())
+}
+
+fn sql_bytes(bytes: u64) -> Result<i64, String> {
+    i64::try_from(bytes).map_err(|_| "文件大小超出 SQLite 整数支持范围。".into())
+}

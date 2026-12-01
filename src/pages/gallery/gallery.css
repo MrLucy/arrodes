@@ -1,0 +1,34 @@
+.gallery-inset {
+  padding-inline: 12px;
+}
+
+.gallery-inset input[type="search"]::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+.gallery-analysis-progress {
+  appearance: none;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.gallery-analysis-progress::-webkit-progress-bar {
+  background: var(--accent);
+}
+
+.gallery-analysis-progress::-webkit-progress-value {
+  border-radius: 2px;
+  background: var(--primary);
+}
+
+.gallery-analysis-progress::-moz-progress-bar {
+  border-radius: 2px;
+  background: var(--primary);
+}
+
+@container gallery (min-width: 32rem) {
+  .gallery-inset {
+    padding-inline: 24px;
+  }
+}

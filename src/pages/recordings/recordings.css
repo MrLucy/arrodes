@@ -1,0 +1,517 @@
+.recordings-page {
+  display: flex;
+  min-height: 100dvh;
+  flex-direction: column;
+  background: var(--background);
+}
+
+.recordings-header {
+  display: flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.25rem 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.recordings-header h1 {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.recordings-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-inline-start: auto;
+}
+
+.recordings-workspace {
+  display: grid;
+  flex: 1;
+  grid-template-columns: clamp(10rem, 25%, 12rem) minmax(0, 1fr);
+}
+
+.recordings-library {
+  min-width: 0;
+  padding: 0.5rem;
+  border-inline-end: 1px solid var(--border);
+}
+
+.recordings-groups {
+  display: grid;
+  max-height: calc(100dvh - 3.75rem);
+  align-content: start;
+  gap: 0.5rem;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+.recordings-group-trigger {
+  display: flex;
+  width: 100%;
+  min-height: 1.625rem;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.125rem 0.375rem;
+  border-radius: var(--radius-md);
+  color: var(--muted-foreground);
+  cursor: pointer;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-align: start;
+}
+
+.recordings-group-trigger:hover {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+.recordings-group-chevron {
+  width: 0.75rem;
+  height: 0.75rem;
+  flex-shrink: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .recordings-group-chevron {
+    transition: rotate 140ms ease-out;
+  }
+}
+
+.recordings-group-trigger[data-panel-open] .recordings-group-chevron {
+  rotate: 90deg;
+}
+
+.recordings-group-trigger span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recordings-group-name-input {
+  display: block;
+  width: 100%;
+  min-height: 1.625rem;
+  padding: 0.125rem 0.375rem 0.125rem 1.5rem;
+  border-radius: var(--radius-md);
+  background: var(--accent);
+  color: var(--accent-foreground);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.recordings-group-name-input:focus {
+  outline: 1px solid var(--ring);
+  outline-offset: -1px;
+}
+
+.recordings-group-name-error {
+  padding: 0.125rem 0.375rem 0 1.5rem;
+  color: var(--destructive);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.recordings-list {
+  display: grid;
+  gap: 0.125rem;
+  padding-block-start: 0.125rem;
+  padding-inline-start: 0.25rem;
+  list-style: none;
+}
+
+.recordings-entry {
+  display: grid;
+  width: 100%;
+  min-height: 2rem;
+  align-items: center;
+  padding: 0.125rem 0.375rem;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  gap: 0.375rem;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  text-align: start;
+}
+
+.recordings-entry:hover {
+  background: var(--accent);
+}
+
+.recordings-entry[aria-current="true"] {
+  background: var(--sidebar-accent);
+  color: var(--sidebar-accent-foreground);
+}
+
+.recordings-entry-icon {
+  color: var(--muted-foreground);
+}
+
+.recordings-entry[aria-current="true"] .recordings-entry-icon {
+  color: var(--sidebar-accent-foreground);
+}
+
+.recordings-entry-name {
+  overflow: hidden;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.125rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recordings-time {
+  font-family: "SF Mono", Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.recording-title time,
+.recordings-entry .recordings-time {
+  color: var(--muted-foreground);
+  font-size: 0.6875rem;
+}
+
+.recordings-library-empty,
+.recordings-group-empty {
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+}
+
+.recordings-library-empty {
+  margin: 0.5rem;
+}
+
+.recordings-group-empty {
+  padding: 0.125rem 0.375rem 0.25rem 1.5rem;
+}
+
+.recording-detail {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 0.75rem 1rem 1rem;
+}
+
+.recording-title h2 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 2rem;
+}
+
+.recording-title-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.75rem;
+  margin-top: 0.25rem;
+}
+
+.recording-title time {
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.recording-player {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  gap: 0.5rem;
+  overflow: hidden;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--card);
+  box-shadow: 0 4px 16px
+    color-mix(in oklab, var(--card-foreground) 8%, transparent);
+  color: var(--card-foreground);
+}
+
+.recording-waveform {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.72;
+  pointer-events: none;
+}
+
+.recording-transport {
+  display: grid;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.75rem;
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.recording-play {
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  cursor: pointer;
+}
+
+.recording-play:where(:enabled):hover {
+  background: color-mix(in oklab, var(--primary) 90%, transparent);
+}
+
+.recording-play:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.recording-play svg.lucide-play {
+  margin-inline-start: 2px;
+}
+
+.recording-timeline {
+  display: grid;
+  align-self: center;
+  grid-template-columns: 1fr auto;
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+
+.recording-timeline input {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 1.5rem;
+  appearance: none;
+  border-radius: 4px;
+  background: linear-gradient(
+      to right,
+      var(--primary) var(--recording-progress),
+      var(--muted-foreground) var(--recording-progress)
+    )
+    center / 100% 4px no-repeat;
+  cursor: pointer;
+}
+
+.recording-timeline input:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.recording-timeline input::-webkit-slider-thumb {
+  width: 0.75rem;
+  height: 0.75rem;
+  appearance: none;
+  border-radius: 50%;
+  background: var(--primary);
+}
+
+.recording-timeline input::-moz-range-thumb {
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 0;
+  border-radius: 50%;
+  background: var(--primary);
+}
+
+.recording-playback-error {
+  color: var(--destructive);
+  font-size: 0.75rem;
+}
+
+.recording-transcript {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  border-block-start: 1px solid var(--border);
+}
+
+.recording-transcript-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0;
+}
+
+.recording-transcript-header h3 {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.recording-transcript-header > svg {
+  color: var(--muted-foreground);
+}
+
+.recording-transcript-status {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-inline-start: auto;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+}
+
+.recording-transcript-message,
+.recordings-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0 0.75rem;
+  color: var(--muted-foreground);
+  font-size: 0.8rem;
+}
+
+.recording-transcript-message a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.recordings-error {
+  padding-inline: 1rem;
+  color: var(--destructive);
+}
+
+.recording-speakers {
+  align-self: start;
+  width: min(100%, 21rem);
+  padding: 0.25rem 0.5rem 0.5rem;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+}
+
+.recording-speakers summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.recording-speakers summary:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.recording-lyrics {
+  max-height: clamp(10rem, 100dvh - 17rem, 42rem);
+  min-height: 6rem;
+  padding-inline-end: 0.25rem;
+  overflow: auto;
+  list-style: none;
+  scrollbar-width: thin;
+}
+
+.recording-lyric {
+  display: grid;
+  width: 100%;
+  align-items: baseline;
+  gap: 0.5rem;
+  grid-template-columns: 3.75rem minmax(0, 1fr);
+  padding: 0.5rem;
+  border-radius: 0.5rem;
+  color: var(--foreground);
+  cursor: pointer;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  overflow-wrap: anywhere;
+  text-align: start;
+  white-space: pre-line;
+}
+
+.recording-lyric-speaker {
+  margin-inline-end: 0.5rem;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.recording-lyric .recordings-time {
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+}
+
+.recording-lyric:where(:enabled):hover {
+  background: color-mix(in oklab, var(--accent) 65%, transparent);
+}
+
+.recording-lyric[aria-current="time"] {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+.recording-lyric[aria-current="time"] .recordings-time {
+  color: inherit;
+  font-weight: 600;
+}
+
+.recording-lyric:disabled {
+  cursor: default;
+}
+
+.recordings-group-trigger:focus-visible,
+.recordings-entry:focus-visible,
+.recording-lyric:focus-visible,
+.recording-play:focus-visible,
+.recording-timeline input:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+.recording-play:focus-visible {
+  outline-offset: 4px;
+}
+
+.recordings-blank {
+  display: flex;
+  min-height: 15rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 1rem;
+  text-align: center;
+}
+
+.recordings-blank-icon {
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  place-items: center;
+  border-radius: 0.75rem;
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+
+.recordings-blank h2 {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.recordings-blank p {
+  color: var(--muted-foreground);
+  font-size: 0.8rem;
+}
+
+@media (width <= 720px) {
+  .recordings-workspace {
+    align-content: start;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .recordings-library {
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .recordings-groups {
+    max-height: clamp(8rem, 28dvh, 14rem);
+  }
+}
+
+@media (width <= 450px) {
+  .recordings-header {
+    flex-wrap: wrap;
+  }
+}

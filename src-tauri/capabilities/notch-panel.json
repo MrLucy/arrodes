@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "notch-panel",
+  "description": "Listen for native notch panel state and file drops",
+  "platforms": ["macOS"],
+  "windows": ["main", "notch-panel"],
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+}

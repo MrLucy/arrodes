@@ -1,0 +1,34 @@
+.gallery-folders {
+  scrollbar-width: none;
+}
+
+.gallery-folders::-webkit-scrollbar {
+  display: none;
+}
+
+.gallery-folder[aria-pressed="true"]::after {
+  position: absolute;
+  inset: auto 12px -1px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--primary);
+  content: "";
+}
+
+.gallery-folder[data-drop-active] {
+  border-color: var(--primary);
+  color: var(--foreground);
+  background: var(--accent);
+}
+
+.gallery-drag-thumbnail {
+  position: fixed;
+  z-index: 40;
+  inset: 0 auto auto 0;
+  pointer-events: none;
+  object-fit: cover;
+  border-radius: var(--radius);
+  outline: 1px solid var(--border);
+  background: var(--muted);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 40%);
+}

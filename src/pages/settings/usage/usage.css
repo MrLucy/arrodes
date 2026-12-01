@@ -1,0 +1,69 @@
+.usage-dot-chart {
+  --usage-dot-blue: #0074ed;
+  --usage-dot-neutral: color-mix(in oklab, var(--foreground) 41%, var(--card));
+  --usage-dot-track: color-mix(in oklab, var(--foreground) 8%, var(--card));
+}
+
+.usage-dot-chart,
+.usage-dot-axis {
+  display: grid;
+  grid-template-columns: repeat(30, minmax(0, 1fr));
+}
+
+.usage-dot-axis span {
+  justify-self: center;
+  white-space: nowrap;
+}
+
+.usage-dot-axis span:first-child {
+  justify-self: start;
+}
+
+.usage-dot-axis span:last-child {
+  justify-self: end;
+}
+
+.dark .usage-dot-chart {
+  --usage-dot-blue: #55a7ff;
+}
+
+.usage-dot-column {
+  position: relative;
+  display: grid;
+  grid-template-rows: repeat(16, 9px);
+  place-items: center;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.usage-dot-column[data-active="true"]::before {
+  position: absolute;
+  inset-block: 0;
+  left: 50%;
+  border-left: 1px dotted
+    color-mix(in oklab, var(--usage-dot-blue) 42%, transparent);
+  transform: translateX(-50%);
+  content: "";
+}
+
+.usage-dot-column:has(input:focus-visible) {
+  outline: 2px solid var(--usage-dot-blue);
+  outline-offset: -1px;
+}
+
+.usage-dot {
+  position: relative;
+  width: min(5px, 58%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--usage-dot-track);
+  pointer-events: none;
+}
+
+.usage-dot[data-filled="true"] {
+  background: var(--usage-dot-neutral);
+}
+
+.usage-dot-column[data-active="true"] .usage-dot[data-filled="true"] {
+  background: var(--usage-dot-blue);
+}

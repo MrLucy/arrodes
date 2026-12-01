@@ -1,0 +1,199 @@
+import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
+import { type KeyboardEvent, useLayoutEffect, useRef } from "react";
+
+import { Button } from "@/components/ui/button";
+
+import { PhotoDetails } from "./photo-details";
+import { type GalleryPhoto, type PhotoTag } from "./photos";
+import { ZoomablePhoto } from "./zoomable-photo";
+
+type GalleryPreviewProps = {
+  photos: readonly GalleryPhoto[];
+  index: number;
+  onSelect: (index: number) => void;
+  onClose: () => void;
+  onTagsChange: (photo: GalleryPhoto, tags: PhotoTag[]) => void;
+  tagsReadOnly: boolean;
+};
+
+const navigationButton =
+  "size-8 rounded-lg text-muted-foreground motion-safe:transition-colors hover:text-foreground aria-disabled:cursor-default aria-disabled:opacity-30 aria-disabled:hover:bg-transparent [&_svg]:stroke-[1.5]";
+
+export function GalleryPreview({
+  photos,
+  index,
+  onSelect,
+  onClose,
+  onTagsChange,
+  tagsReadOnly,
+}: GalleryPreviewProps) {
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const strip = useRef<HTMLDivElement>(null);
+  const activeThumbnail = useRef<HTMLButtonElement>(null);
+  const photo = photos[index];
+  const hasPrevious = index > 0;
+  const hasNext = index + 1 < photos.length;
+
+  useLayoutEffect(() => {
+    closeButton.current?.focus({ preventScroll: true });
+  }, []);
+
+  useLayoutEffect(() => {
+    const scroller = strip.current;
+    const thumbnail = activeThumbnail.current;
+    if (!scroller || !thumbnail) return;
+
+    const centerThumbnail = () => {
+      const scrollerBounds = scroller.getBoundingClientRect();
+      const thumbnailBounds = thumbnail.getBoundingClientRect();
+      scroller.scrollLeft +=
+        thumbnailBounds.left -
+        scrollerBounds.left -
+        (scrollerBounds.width - thumbnailBounds.width) / 2;
+    };
+
+    centerThumbnail();
+    const observer = new ResizeObserver(centerThumbnail);
+    observer.observe(scroller);
+
+    return () => observer.disconnect();
+  }, [index]);
+
+  function showAdjacent(offset: -1 | 1) {
+    const nextIndex = index + offset;
+    if (nextIndex >= 0 && nextIndex < photos.length) {
+      onSelect(nextIndex);
+    }
+  }
+
+  function handleKeyDown(event: KeyboardEvent<HTMLElement>) {
+    if (
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.defaultPrevented ||
+      !event.currentTarget.contains(event.target as Node)
+    )
+      return;
+
+    switch (event.key) {
+      case "ArrowLeft":
+        event.preventDefault();
+        showAdjacent(-1);
+        break;
+      case "ArrowRight":
+        event.preventDefault();
+        showAdjacent(1);
+        break;
+      case "Escape":
+        event.preventDefault();
+        onClose();
+        break;
+    }
+  }
+
+  return (
+    <section
+      aria-label="图片预览"
+      className="absolute inset-0 z-10 flex min-w-0 flex-col bg-background outline-none"
+      onKeyDown={handleKeyDown}
+      tabIndex={-1}
+    >
+      <header className="gallery-inset flex min-h-14 shrink-0 items-center gap-3 border-b border-border">
+        <Button
+          ref={closeButton}
+          aria-label="返回画廊"
+          className="text-muted-foreground motion-safe:transition-colors [&_svg]:stroke-[1.5]"
+          onClick={onClose}
+          size="icon"
+          title="返回画廊"
+          variant="ghost"
+        >
+          <ArrowLeft aria-hidden="true" />
+        </Button>
+        <h2
+          aria-live="polite"
+          className="min-w-0 flex-1 truncate text-sm font-medium"
+        >
+          {photo.title}
+        </h2>
+        <p className="shrink-0 text-xs text-muted-foreground tabular-nums">
+          {index + 1} / {photos.length}
+        </p>
+      </header>
+
+      <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,2fr)_minmax(0,1fr)] @xl/gallery:grid-cols-[minmax(0,1fr)_minmax(0,min(34%,17.5rem))] @xl/gallery:grid-rows-1">
+        <div className="flex min-h-0 min-w-0 flex-col bg-background">
+          <div className="grid min-h-0 flex-1 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-2 py-2 @xl/gallery:gap-3 @xl/gallery:px-3">
+            <Button
+              aria-disabled={!hasPrevious}
+              aria-label="上一张"
+              className={navigationButton}
+              onClick={() => showAdjacent(-1)}
+              size="icon"
+              title="上一张"
+              variant="ghost"
+            >
+              <ChevronLeft aria-hidden="true" />
+            </Button>
+            <ZoomablePhoto photo={photo} />
+            <Button
+              aria-disabled={!hasNext}
+              aria-label="下一张"
+              className={navigationButton}
+              onClick={() => showAdjacent(1)}
+              size="icon"
+              title="下一张"
+              variant="ghost"
+            >
+              <ChevronRight aria-hidden="true" />
+            </Button>
+          </div>
+
+          <div
+            ref={strip}
+            className="w-full shrink-0 overflow-x-auto border-t border-border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            <ul
+              aria-label="预览缩略图"
+              className="mx-auto flex w-max gap-2 px-3 py-2"
+            >
+              {photos.map((thumbnail, thumbnailIndex) => {
+                const active = thumbnailIndex === index;
+
+                return (
+                  <li key={thumbnail.src}>
+                    <button
+                      ref={active ? activeThumbnail : undefined}
+                      aria-current={active ? "true" : undefined}
+                      aria-label={thumbnail.title}
+                      className="block size-10 shrink-0 cursor-pointer rounded-lg border-2 border-transparent p-0.5 opacity-65 motion-safe:transition-[border-color,opacity] hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring aria-[current=true]:border-primary aria-[current=true]:opacity-100 @xl/gallery:size-14"
+                      onClick={() => onSelect(thumbnailIndex)}
+                      title={thumbnail.title}
+                      type="button"
+                    >
+                      <img
+                        alt=""
+                        className="block size-full rounded-sm bg-muted object-cover"
+                        decoding="async"
+                        loading="lazy"
+                        src={thumbnail.src}
+                        style={{ objectPosition: thumbnail.position }}
+                      />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </div>
+        <PhotoDetails
+          key={photo.src}
+          onTagsChange={onTagsChange}
+          photo={photo}
+          tagsReadOnly={tagsReadOnly}
+        />
+      </div>
+    </section>
+  );
+}
