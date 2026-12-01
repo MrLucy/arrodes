@@ -64,7 +64,9 @@ typedef void (*FileDropped)(const char *path, bool multiple, double x, double y)
 
 static const uint8_t UploadPanel = 1;
 static const uint8_t VoicePanel = 2;
+static const uint8_t PodcastPanel = 3;
 static const CGSize UploadSize = {550, 224};
+static const CGSize PodcastSize = {248, 68};
 static const NSTimeInterval PanelIdleTimeout = 5.0;
 static const CGSize DropCueSize = {226, 82};
 static const CGFloat DropCueTipX = 38;
@@ -91,6 +93,8 @@ static NSFont *LoadDropCueFont(const uint8_t *bytes, size_t length) {
                     dragChanged:(DragChanged)dragChanged
                     fileDropped:(FileDropped)fileDropped;
 - (BOOL)setExpanded:(BOOL)expanded kind:(uint8_t)kind size:(CGSize)size;
+- (BOOL)showIdlePanel;
+- (void)setPodcastPlaying:(BOOL)playing;
 - (void)markContentReady:(uint8_t)kind;
 @end
 
@@ -125,6 +129,7 @@ static NSFont *LoadDropCueFont(const uint8_t *bytes, size_t length) {
     BOOL _openedForDrag;
     BOOL _dropCueAccepting;
     BOOL _focusOnShow;
+    BOOL _podcastPlaying;
     BOOL _mouseWasDown;
     BOOL _armedForDrag;
     NSInteger _idleDragChangeCount;
@@ -238,11 +243,11 @@ static NSFont *LoadDropCueFont(const uint8_t *bytes, size_t length) {
         [self resetIdleClose];
         return;
     }
-    [self setExpanded:NO kind:0 size:CGSizeZero];
+    [self showIdlePanel];
 }
 
 - (void)resetIdleClose {
-    if (!_expanded || !_content.isVisible || _draggingFile || _kind == VoicePanel) return;
+    if (!_expanded || !_content.isVisible || _draggingFile || _kind != UploadPanel) return;
     if (_idleTimer) {
         _idleTimer.fireDate = [NSDate dateWithTimeIntervalSinceNow:PanelIdleTimeout];
         return;
@@ -435,6 +440,8 @@ static NSFont *LoadDropCueFont(const uint8_t *bytes, size_t length) {
             _requestedSize = CGSizeZero;
             [self setExpanded:YES kind:_kind size:size];
         }
+    } else if (_podcastPlaying) {
+        [self showIdlePanel];
     }
     [self updateDropTargetFrame];
 }
@@ -459,7 +466,7 @@ static NSFont *LoadDropCueFont(const uint8_t *bytes, size_t length) {
         return NSDragOperationNone;
     }
 
-    BOOL wasExpanded = _expanded;
+    BOOL wasExpanded = _expanded && _kind != PodcastPanel;
     if ((!_expanded || _kind != UploadPanel) &&
         ![self setExpanded:YES kind:UploadPanel size:UploadSize]) {
         return NSDragOperationNone;
@@ -493,7 +500,7 @@ static NSFont *LoadDropCueFont(const uint8_t *bytes, size_t length) {
 - (void)cancelFileDrag {
     BOOL shouldClose = _openedForDrag;
     [self endFileDrag];
-    if (shouldClose) [self setExpanded:NO kind:0 size:CGSizeZero];
+    if (shouldClose) [self showIdlePanel];
 }
 
 - (void)draggingExited:(id<NSDraggingInfo>)sender {
@@ -548,12 +555,13 @@ static NSFont *LoadDropCueFont(const uint8_t *bytes, size_t length) {
     [_window setFrame:NSMakeRect(center - canvas.width / 2, NSMaxY(frame) - canvas.height,
                                  canvas.width, canvas.height)
               display:NO];
-    BOOL voice = _kind == VoicePanel;
+    BOOL podcast = _kind == PodcastPanel;
+    BOOL compact = _kind == VoicePanel || podcast;
     CGFloat header = MAX(NSHeight(housing), 26);
-    CGFloat topInset = voice ? MIN(header + 3, expanded.height * 0.55)
-                             : MIN(header + 10, expanded.height / 3);
+    CGFloat topInset = compact ? MIN(header + 3, expanded.height * (podcast ? 0.70 : 0.55))
+                               : MIN(header + 10, expanded.height / 3);
     CGFloat sideInset = MIN(16, expanded.width / 5);
-    CGFloat bottomInset = MIN(voice ? 3 : 16, expanded.height / 5);
+    CGFloat bottomInset = MIN(compact ? 3 : 16, expanded.height / 5);
     _contentFrame = NSMakeRect(center - expanded.width / 2 + sideInset,
                                NSMaxY(frame) - expanded.height + bottomInset,
                                expanded.width - 2 * sideInset,
@@ -580,12 +588,15 @@ static NSFont *LoadDropCueFont(const uint8_t *bytes, size_t length) {
         }
     }
 
-    _focusOnShow = expanded && (_focusOnShow || _content.isKeyWindow);
+    BOOL passive = expanded && kind == PodcastPanel;
+    _focusOnShow = expanded && !passive && (_focusOnShow || _content.isKeyWindow);
     [self cancelIdleClose];
-    if (_kind == VoicePanel && (!expanded || kind != VoicePanel) &&
-        _readyContentKind == VoicePanel) {
+    if (_kind != UploadPanel && _kind != 0 && (!expanded || kind != _kind) &&
+        _readyContentKind == _kind) {
         _readyContentKind = 0;
     }
+    if ((_kind == PodcastPanel) != passive) [_content orderOut:nil];
+    _content.ignoresMouseEvents = passive;
     _expanded = expanded;
     _kind = expanded ? kind : 0;
     NSUInteger transition = ++_transition;
@@ -651,17 +662,33 @@ static NSFont *LoadDropCueFont(const uint8_t *bytes, size_t length) {
 }
 
 - (void)markContentReady:(uint8_t)kind {
-    if (kind == VoicePanel && _kind != VoicePanel) return;
+    if (kind != UploadPanel && _kind != kind) return;
     _readyContentKind = kind;
     if (_waitingForContent && _kind == kind) {
         [self setExpanded:YES kind:kind size:_requestedSize];
     }
 }
 
+- (BOOL)showIdlePanel {
+    if (_podcastPlaying) {
+        return [self setExpanded:YES kind:PodcastPanel size:PodcastSize];
+    }
+    return [self setExpanded:NO kind:0 size:CGSizeZero];
+}
+
+- (void)setPodcastPlaying:(BOOL)playing {
+    _podcastPlaying = playing;
+    if (!_expanded || _kind == PodcastPanel) [self showIdlePanel];
+}
+
 - (BOOL)setRequestedKind:(uint8_t)kind size:(CGSize)size {
     _openedForDrag = NO;
     _focusOnShow = kind != 0;
-    BOOL updated = [self setExpanded:kind != 0 kind:kind size:size];
+    if (kind == 0) {
+        [self endFileDrag];
+        return [self showIdlePanel];
+    }
+    BOOL updated = [self setExpanded:YES kind:kind size:size];
     if (!updated) _focusOnShow = NO;
     if (updated && _focusOnShow && _content.isVisible) [self showExpandedContent];
     return updated;
@@ -682,6 +709,10 @@ void arrodes_initialize_notch_panel(void *content, const uint8_t *fontBytes, siz
 
 bool arrodes_set_notch_panel(uint8_t kind, double width, double height) {
     return [Panel setRequestedKind:kind size:CGSizeMake(width, height)];
+}
+
+void arrodes_set_notch_podcast_playing(bool playing) {
+    [Panel setPodcastPlaying:playing];
 }
 
 void arrodes_notch_panel_content_ready(uint8_t kind) {

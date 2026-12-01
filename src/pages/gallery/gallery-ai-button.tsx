@@ -44,7 +44,7 @@ export function GalleryAIButton({
     try {
       const models = (
         await invoke<ModelSummary[]>("list_model_configs")
-      ).filter((model) => model.kind !== "imageGeneration");
+      ).filter((model) => model.kind === "chat");
       if (models.length === 1) {
         onAnalyze(models[0].id);
       } else if (models.length > 1) {

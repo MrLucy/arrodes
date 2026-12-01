@@ -1,6 +1,5 @@
 use std::collections::BTreeMap;
 
-use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -370,30 +369,7 @@ impl ToolCall {
         if prompt.is_empty() {
             return Err("图片生成工具需要填写提示词。".into());
         }
-        let mut reply = image_model
-            .request_image(json!({
-                "prompt": prompt,
-                "response_format": "b64_json",
-            }))
-            .await?;
-        let Some(Value::String(data)) = reply
-            .get_mut("data")
-            .and_then(|data| data.get_mut(0))
-            .and_then(|image| image.get_mut("b64_json"))
-            .map(Value::take)
-        else {
-            return Err("文生图服务未返回图片。".into());
-        };
-        let data = data
-            .strip_prefix("data:image/png;base64,")
-            .map(str::to_owned)
-            .unwrap_or(data);
-        let bytes = STANDARD
-            .decode(&data)
-            .map_err(|_| "文生图服务返回的图片编码无效。")?;
-        if !matches!(image::guess_format(&bytes), Ok(image::ImageFormat::Png)) {
-            return Err("文生图服务未返回 PNG 图片。".into());
-        }
+        let (data, _) = image_model.generate_png(prompt, None).await?;
         Ok((data, prompt.chars().take(160).collect()))
     }
 

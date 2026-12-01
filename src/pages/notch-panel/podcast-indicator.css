@@ -1,0 +1,81 @@
+.notch-podcast-status {
+  display: flex;
+  height: 100dvh;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  color: #f6f3f5;
+  font-size: 0.6875rem;
+  font-weight: 550;
+  white-space: nowrap;
+}
+
+.notch-podcast-levels {
+  display: flex;
+  height: 0.875rem;
+  align-items: center;
+  gap: 2px;
+  color: #f5a2bb;
+}
+
+.notch-podcast-levels span {
+  width: 2px;
+  height: 100%;
+  border-radius: 99px;
+  background: currentcolor;
+  transform: scaleY(var(--level));
+}
+
+.notch-podcast-levels span:nth-child(1),
+.notch-podcast-levels span:nth-child(5) {
+  --level: 0.35;
+  --delay: -0.36s;
+}
+
+.notch-podcast-levels span:nth-child(2) {
+  --level: 0.7;
+  --delay: -0.62s;
+}
+
+.notch-podcast-levels span:nth-child(3) {
+  --level: 1;
+  --delay: -0.18s;
+}
+
+.notch-podcast-levels span:nth-child(4) {
+  --level: 0.7;
+  --delay: -0.78s;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .notch-podcast-status {
+    animation: notch-podcast-appear 210ms ease-out both;
+  }
+
+  .notch-podcast-levels span {
+    animation: notch-podcast-level 0.9s ease-in-out var(--delay) infinite
+      alternate;
+  }
+}
+
+@keyframes notch-podcast-appear {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes notch-podcast-level {
+  from {
+    transform: scaleY(0.22);
+  }
+
+  to {
+    transform: scaleY(var(--level));
+  }
+}

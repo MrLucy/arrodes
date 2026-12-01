@@ -77,7 +77,7 @@ export function NoteAiPanel({
     void invoke<ModelSummary[]>("list_model_configs").then(
       (items) => {
         if (disposed) return;
-        setModels(items.filter((model) => model.kind !== "imageGeneration"));
+        setModels(items.filter((model) => model.kind === "chat"));
       },
       (reason: unknown) => {
         if (disposed) return;

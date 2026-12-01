@@ -6,7 +6,8 @@ import { useEffect, useEffectEvent, useState } from "react";
 export const supportsNotchPanel =
   isTauri() && navigator.userAgent.includes("Macintosh");
 
-export type NotchPanelContent = "upload-file" | "voice";
+type NotchInteractiveContent = "upload-file" | "voice";
+export type NotchPanelContent = NotchInteractiveContent | "podcast";
 export type NotchPoint = [x: number, y: number];
 
 export type NotchPanelSize = {
@@ -30,12 +31,21 @@ export function pickNotchUpload(): Promise<NotchDroppedFile | null> {
 
 type NotchFileDrop = { Ok: NotchDroppedFile } | { Err: string };
 
+let podcastUpdate = Promise.resolve();
+
+export function setNotchPodcastPlaying(playing: boolean) {
+  if (!supportsNotchPanel) return;
+  podcastUpdate = podcastUpdate
+    .then(() => invoke<void>("set_notch_podcast_playing", { playing }))
+    .catch(console.error);
+}
+
 /** Dimensions are in macOS points. */
 export async function openNotchPanel({
   content = "upload-file",
   width,
   height,
-}: NotchPanelSize & { content?: NotchPanelContent } = {}): Promise<void> {
+}: NotchPanelSize & { content?: NotchInteractiveContent } = {}): Promise<void> {
   if (
     [width, height].some(
       (size) => size !== undefined && (!Number.isFinite(size) || size <= 0),
@@ -67,7 +77,7 @@ export function useNotchPanelToggle() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
-  async function toggle(next: NotchPanelContent = "upload-file") {
+  async function toggle(next: NotchInteractiveContent = "upload-file") {
     setPending(true);
     setError("");
     try {

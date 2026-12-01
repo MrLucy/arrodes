@@ -1,0 +1,782 @@
+.notes-podcast {
+  --podcast-ink: #251e2a;
+  --podcast-muted: #514654;
+  --podcast-accent: #943657;
+  --podcast-badge-ink: var(--podcast-accent);
+  --podcast-border: rgb(54 37 60 / 17%);
+  --podcast-overlay: rgb(54 37 60 / 8%);
+  --podcast-track: rgb(54 37 60 / 55%);
+  --podcast-surface: linear-gradient(165deg, #f2eaf3, #faf7fa 52%, #fdfbfd 82%);
+  --podcast-action: #342537;
+  --podcast-action-ink: #fff8fc;
+  --podcast-action-hover: #54344d;
+  --podcast-action-shadow: rgb(60 32 56 / 22%);
+  --podcast-cover-shadow: rgb(60 32 56 / 35%);
+  --podcast-ambient-opacity: 0.13;
+  --podcast-ambient-playing-opacity: 0.19;
+  --podcast-ambient-filter: saturate(0.9) brightness(1.1);
+
+  position: relative;
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  isolation: isolate;
+  background: var(--podcast-surface);
+  color: var(--podcast-ink);
+}
+
+.dark .notes-podcast {
+  --podcast-ink: #f7f3f6;
+  --podcast-muted: #c7bccb;
+  --podcast-accent: #f8a6bc;
+  --podcast-badge-ink: #f6dae4;
+  --podcast-border: rgb(255 255 255 / 13%);
+  --podcast-overlay: rgb(255 255 255 / 9%);
+  --podcast-track: rgb(255 255 255 / 25%);
+  --podcast-surface: linear-gradient(165deg, #322033, #161317 52%, #111114 82%);
+  --podcast-action: #faf5f7;
+  --podcast-action-ink: #181418;
+  --podcast-action-hover: #ffe2eb;
+  --podcast-action-shadow: rgb(0 0 0 / 23%);
+  --podcast-cover-shadow: rgb(0 0 0 / 65%);
+  --podcast-ambient-opacity: 0.52;
+  --podcast-ambient-playing-opacity: 0.85;
+  --podcast-ambient-filter: saturate(1.35) brightness(0.56);
+}
+
+.notes-podcast-ambient {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: min(43rem, 100%);
+  overflow: hidden;
+  mask-image: linear-gradient(#000 10%, transparent 96%);
+  opacity: var(--podcast-ambient-opacity);
+  pointer-events: none;
+}
+
+.notes-podcast-ambient img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(52px) var(--podcast-ambient-filter);
+  transform: scale(1.22);
+}
+
+.notes-podcast:has(.notes-podcast-scroll[data-playing="true"])
+  .notes-podcast-ambient {
+  opacity: var(--podcast-ambient-playing-opacity);
+}
+
+.notes-podcast-header {
+  display: grid;
+  min-height: 3.375rem;
+  flex: none;
+  grid-template-columns: 2.5rem 1fr 2.5rem;
+  align-items: center;
+  padding-inline: clamp(0.75rem, 4cqw, 1.375rem);
+  text-align: center;
+}
+
+.notes-podcast-header h2 {
+  color: var(--podcast-muted);
+  font-size: 0.75rem;
+  font-weight: 550;
+}
+
+.notes-podcast-icon,
+.notes-podcast-tools button,
+.notes-podcast-play,
+.notes-podcast-chapter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.notes-podcast-icon {
+  position: relative;
+  width: min(100%, 2.5rem);
+  height: 2.5rem;
+}
+
+.notes-podcast-icon svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  stroke-width: 1.65;
+}
+
+.notes-podcast-icon:disabled {
+  opacity: 0.34;
+  cursor: default;
+}
+
+.notes-podcast-tools button {
+  min-height: 2.25rem;
+  gap: 0.375rem;
+  padding-inline: 0.625rem;
+  color: var(--podcast-muted);
+  font-size: 0.6875rem;
+}
+
+.notes-podcast-icon:hover:not(:disabled),
+.notes-podcast-icon[aria-expanded="true"],
+.notes-podcast-tools button:hover,
+.notes-podcast-tools button[aria-pressed="true"],
+.notes-podcast-tools button[aria-expanded="true"] {
+  background: var(--podcast-overlay);
+}
+
+.notes-podcast-tools button[aria-pressed="true"],
+.notes-podcast-tools button[aria-expanded="true"],
+.notes-podcast-icon[aria-expanded="true"] {
+  color: var(--podcast-accent);
+}
+
+.notes-podcast-menu {
+  min-width: 10rem;
+  padding: 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--popover);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 18%);
+  color: var(--popover-foreground);
+}
+
+.notes-podcast-menu [role="menuitem"] {
+  display: flex;
+  min-height: 2.25rem;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.375rem 0.625rem;
+  border-radius: 0.5rem;
+  font-size: 0.75rem;
+  outline: none;
+  cursor: pointer;
+}
+
+.notes-podcast-menu [data-highlighted] {
+  background: var(--accent);
+}
+
+.notes-podcast-menu [data-disabled] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.notes-podcast-menu svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.notes-podcast-scroll,
+.notes-podcast-empty {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.notes-podcast-content {
+  display: flex;
+  max-width: 23.75rem;
+  block-size: 100%;
+  flex-direction: column;
+  gap: 1.125rem;
+  margin-inline: auto;
+  padding: 0.625rem clamp(1rem, 5cqw, 1.625rem) 1.25rem;
+}
+
+.notes-podcast-content > * {
+  flex-shrink: 0;
+}
+
+.notes-podcast-art,
+.notes-podcast-empty-art {
+  position: relative;
+  display: grid;
+  overflow: hidden;
+  isolation: isolate;
+  aspect-ratio: 1;
+  border-radius: 0.875rem;
+  background:
+    radial-gradient(ellipse at 14% 8%, #be5268, transparent 65%),
+    radial-gradient(ellipse at 110% 95%, #37255e, transparent 80%), #602740;
+  box-shadow:
+    0 18px 35px -16px var(--podcast-cover-shadow),
+    inset 0 0 0 1px rgb(255 255 255 / 9%);
+  color: #ffe4ea;
+  place-items: center;
+}
+
+.notes-podcast-art {
+  width: min(100%, clamp(11rem, calc(82dvh - 19.5rem), 19.125rem));
+  align-self: center;
+}
+
+.notes-podcast-art::before,
+.notes-podcast-empty-art::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: repeating-radial-gradient(
+    circle at 50% 56%,
+    transparent 0 12px,
+    rgb(255 240 255 / 9%) 12px 13px
+  );
+  mask-image: linear-gradient(145deg, transparent, #000 65%);
+  content: "";
+}
+
+.notes-podcast-art > svg,
+.notes-podcast-empty-art > svg {
+  width: 24%;
+  height: 24%;
+  filter: drop-shadow(0 4px 12px rgb(0 0 0 / 25%));
+  stroke-width: 1.25;
+}
+
+.notes-podcast-cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.notes-podcast-wave {
+  display: flex;
+  width: 74%;
+  height: 31%;
+  align-items: center;
+  gap: 2px;
+}
+
+.notes-podcast-wave span {
+  min-width: 0;
+  flex: 1;
+  border-radius: 99px;
+  background: rgb(255 233 244 / 46%);
+}
+
+.notes-podcast-wave span[data-past="true"] {
+  background: #ffe4ea;
+}
+
+.notes-podcast-copy {
+  display: grid;
+  gap: 0.4375rem;
+  overflow-wrap: anywhere;
+}
+
+.notes-podcast-copy h3 {
+  font-size: clamp(1.125rem, 5cqw, 1.375rem);
+  font-weight: 680;
+  line-height: 1.28;
+}
+
+.notes-podcast-copy p {
+  color: var(--podcast-muted);
+  font-size: 0.75rem;
+  line-height: 1.55;
+}
+
+.notes-podcast-meta {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.notes-podcast-badge {
+  padding: 0.06rem 0.35rem;
+  border: 1px solid var(--podcast-border);
+  border-radius: 0.25rem;
+  color: var(--podcast-badge-ink);
+  font-size: 0.625rem;
+  font-weight: 600;
+}
+
+.notes-podcast-current {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-top: 0.5rem;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.notes-podcast-player {
+  min-width: 0;
+}
+
+.notes-podcast-timeline {
+  position: relative;
+  display: grid;
+  height: 1.375rem;
+  align-items: center;
+}
+
+.notes-podcast-track {
+  position: absolute;
+  inset-inline: 5px;
+  height: 3px;
+  border-radius: 99px;
+  background: linear-gradient(
+    to right,
+    var(--podcast-accent) var(--podcast-progress),
+    var(--podcast-track) var(--podcast-progress)
+  );
+}
+
+.notes-podcast-timeline input {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border-radius: 0.375rem;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.notes-podcast-timeline input:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.notes-podcast-timeline input::-webkit-slider-thumb {
+  width: 10px;
+  height: 10px;
+  border: 0;
+  border-radius: 50%;
+  appearance: none;
+  background: var(--podcast-ink);
+}
+
+.notes-podcast-timeline input::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--podcast-ink);
+}
+
+.notes-podcast button:focus-visible,
+.notes-podcast input:focus-visible {
+  outline: 2px solid var(--podcast-accent);
+  outline-offset: 2px;
+}
+
+.notes-podcast-time {
+  display: flex;
+  justify-content: space-between;
+  color: var(--podcast-muted);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.notes-podcast-transport {
+  display: grid;
+  grid-template-columns:
+    repeat(2, minmax(0, 1fr)) minmax(3.375rem, 1.45fr)
+    repeat(2, minmax(0, 1fr));
+  place-items: center;
+  margin-block: 0.875rem 0.625rem;
+}
+
+.notes-podcast-speed {
+  font-size: 0.75rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.notes-podcast-skip svg {
+  width: 1.625rem;
+  height: 1.625rem;
+  stroke-width: 1.45;
+}
+
+.notes-podcast-skip span {
+  position: absolute;
+  inset-block-start: 1rem;
+  font-size: 0.53rem;
+  font-weight: 650;
+}
+
+.notes-podcast-play {
+  width: 3.375rem;
+  height: 3.375rem;
+  background: var(--podcast-action);
+  box-shadow: 0 5px 18px var(--podcast-action-shadow);
+  color: var(--podcast-action-ink);
+}
+
+.notes-podcast-play svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: currentcolor;
+  stroke-width: 1.7;
+}
+
+.notes-podcast-play svg.lucide-play {
+  margin-inline-start: 0.125rem;
+}
+
+.notes-podcast-play:hover {
+  background: var(--podcast-action-hover);
+}
+
+.notes-podcast-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem;
+}
+
+.notes-podcast-tools svg {
+  width: 0.9375rem;
+  height: 0.9375rem;
+  stroke-width: 1.6;
+}
+
+.notes-podcast-loop {
+  margin-inline-start: auto;
+}
+
+.notes-podcast-detail,
+.notes-podcast-notices {
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--podcast-border);
+}
+
+.notes-podcast-detail h4 {
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.notes-podcast-chapter-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.notes-podcast-chapter-header > div {
+  display: flex;
+}
+
+.notes-podcast-chapter {
+  display: grid;
+  width: 100%;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.625rem;
+  padding: 0.625rem;
+  border-radius: 0.5rem;
+  color: var(--podcast-muted);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  text-align: start;
+}
+
+.notes-podcast-chapter:hover,
+.notes-podcast-chapter[aria-current="true"] {
+  background: var(--podcast-overlay);
+}
+
+.notes-podcast-chapter[aria-current="true"] {
+  color: var(--podcast-accent);
+}
+
+.notes-podcast-chapter strong {
+  color: var(--podcast-ink);
+  font-size: 0.75rem;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+
+.notes-podcast-live-transcript:not([hidden]) {
+  display: flex;
+  min-width: 0;
+  min-block-size: 9rem;
+  flex: 1;
+  flex-direction: column;
+  padding-top: 0.625rem;
+}
+
+.notes-podcast-transcript-estimate {
+  margin: 0 0 0.375rem 0.625rem;
+  color: var(--podcast-muted);
+  font-size: 0.6875rem;
+}
+
+.notes-podcast-transcript {
+  min-block-size: 0;
+  flex: 1;
+  overflow: auto;
+  padding: 0.125rem 0.375rem 0.125rem 0.125rem;
+  border-radius: 0.625rem;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.notes-podcast-transcript:focus-visible {
+  outline: 2px solid var(--podcast-accent);
+  outline-offset: 2px;
+}
+
+.notes-podcast-transcript ol {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.notes-podcast-transcript-line {
+  display: grid;
+  width: 100%;
+  gap: 0.15rem;
+  padding: 0.5rem 0.625rem;
+  border-radius: 0.5rem;
+  color: var(--podcast-muted);
+  font-size: 0.8125rem;
+  line-height: 1.65;
+  text-align: start;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+button.notes-podcast-transcript-line {
+  cursor: pointer;
+}
+
+button.notes-podcast-transcript-line:focus-visible {
+  outline-offset: -2px;
+}
+
+.notes-podcast-transcript-line strong {
+  font-size: 0.6875rem;
+  font-weight: 650;
+}
+
+button.notes-podcast-transcript-line:hover {
+  background: var(--podcast-overlay);
+}
+
+.notes-podcast-transcript-line[aria-current="true"] {
+  background: color-mix(in srgb, var(--podcast-accent) 12%, transparent);
+  color: var(--podcast-ink);
+}
+
+.notes-podcast-transcript-line[aria-current="true"] strong {
+  color: var(--podcast-accent);
+}
+
+.notes-podcast-notices,
+.notes-podcast-error {
+  display: grid;
+  gap: 0.375rem;
+  color: var(--podcast-muted);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.notes-podcast-error {
+  margin-top: 0.625rem;
+  color: var(--podcast-accent);
+}
+
+.notes-podcast-empty {
+  display: grid;
+  align-content: safe center;
+  justify-items: center;
+  gap: 0.5rem;
+  padding: 1rem 1.375rem 3.375rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.notes-podcast-empty-art {
+  width: min(62%, 10rem);
+  margin-bottom: 0.75rem;
+}
+
+.notes-podcast-empty h3 {
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.notes-podcast-empty p,
+.notes-podcast-empty-source {
+  max-width: 17rem;
+  color: var(--podcast-muted);
+  font-size: 0.75rem;
+  line-height: 1.6;
+}
+
+.notes-podcast-generate {
+  min-width: 8.5rem;
+  margin-top: 0.375rem;
+  border-radius: 99px;
+}
+
+.notes-podcast-generate[data-primary="true"] {
+  background: var(--podcast-action);
+  color: var(--podcast-action-ink);
+}
+
+.notes-podcast-generate[data-primary="true"]:hover {
+  background: var(--podcast-action-hover);
+}
+
+.notes-podcast-generating {
+  display: flex;
+  height: 0.875rem;
+  align-items: center;
+  gap: 4px;
+  margin-top: 0.375rem;
+}
+
+.notes-podcast-generating span {
+  width: 3px;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--podcast-accent);
+}
+
+@media (height < 46rem) {
+  .notes-podcast-content {
+    gap: 0.875rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .notes-podcast-transcript {
+    scroll-behavior: smooth;
+  }
+
+  .notes-podcast-transcript-line {
+    transition:
+      background-color 160ms ease,
+      color 160ms ease;
+  }
+
+  .notes-podcast-art {
+    animation: notes-podcast-enter 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .notes-podcast-copy,
+  .notes-podcast-player {
+    animation: notes-podcast-enter 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .notes-podcast-copy {
+    animation-delay: 60ms;
+  }
+
+  .notes-podcast-player {
+    animation-delay: 110ms;
+  }
+
+  .notes-podcast-ambient {
+    transition: opacity 850ms ease;
+  }
+
+  .notes-podcast-ambient img,
+  .notes-podcast-cover {
+    animation: notes-podcast-fade 420ms ease both;
+  }
+
+  .notes-podcast-cover {
+    transition: transform 1.8s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .notes-podcast-scroll[data-playing="true"] .notes-podcast-cover {
+    transform: scale(1.035);
+  }
+
+  .notes-podcast-icon,
+  .notes-podcast-play,
+  .notes-podcast-tools button {
+    transition:
+      transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 160ms ease,
+      color 160ms ease;
+  }
+
+  .notes-podcast-icon:active:not(:disabled),
+  .notes-podcast-tools button:active,
+  .notes-podcast-play:active {
+    transform: scale(0.9);
+  }
+
+  .notes-podcast-play svg,
+  .notes-podcast-detail:not([hidden]),
+  .notes-podcast-menu {
+    animation: notes-podcast-enter 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .notes-podcast-timeline input::-webkit-slider-thumb {
+    transition: transform 160ms ease;
+  }
+
+  .notes-podcast-timeline input:focus-visible::-webkit-slider-thumb,
+  .notes-podcast-timeline input:hover:enabled::-webkit-slider-thumb {
+    transform: scale(1.35);
+  }
+
+  .notes-podcast-timeline input::-moz-range-thumb {
+    transition: transform 160ms ease;
+  }
+
+  .notes-podcast-timeline input:focus-visible::-moz-range-thumb,
+  .notes-podcast-timeline input:hover:enabled::-moz-range-thumb {
+    transform: scale(1.35);
+  }
+
+  .notes-podcast-generating span {
+    animation: notes-podcast-pulse 0.95s ease-in-out infinite alternate;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notes-podcast-generate {
+    transition: none;
+  }
+}
+
+@keyframes notes-podcast-enter {
+  from {
+    opacity: 0;
+    transform: translateY(7px) scale(0.99);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes notes-podcast-fade {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes notes-podcast-pulse {
+  from {
+    opacity: 0.65;
+    transform: scaleY(0.35);
+  }
+
+  to {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}

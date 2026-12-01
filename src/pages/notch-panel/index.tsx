@@ -1,3 +1,5 @@
+import "./podcast-indicator.css";
+
 import { useEffect } from "react";
 
 import {
@@ -19,7 +21,7 @@ export function NotchPanelPage() {
   }, [activePanel]);
 
   useEffect(() => {
-    if (!content || !supportsNotchPanel) return;
+    if (!content || content === "podcast" || !supportsNotchPanel) return;
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") void closeNotchPanel().catch(console.error);
     }
@@ -29,10 +31,22 @@ export function NotchPanelPage() {
 
   return (
     <main className="min-h-dvh bg-black">
-      <div hidden={activePanel === "voice"}>
+      <div hidden={activePanel !== "upload-file"}>
         <TopUploadFilePanel nativeDrop />
       </div>
       {content === "voice" && <VoicePanel />}
+      {content === "podcast" && (
+        <div className="notch-podcast-status" role="status">
+          <div aria-hidden="true" className="notch-podcast-levels">
+            <span />
+            <span />
+            <span />
+            <span />
+            <span />
+          </div>
+          <span>正在播放播客</span>
+        </div>
+      )}
     </main>
   );
 }

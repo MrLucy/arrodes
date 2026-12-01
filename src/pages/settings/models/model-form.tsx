@@ -1,13 +1,14 @@
 import "./model-form.css";
 
 import { invoke } from "@tauri-apps/api/core";
-import { Check, FlaskConical, ImagePlus } from "lucide-react";
+import { AudioLines, Check, FlaskConical, ImagePlus } from "lucide-react";
 import { type FormEvent, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 
 import {
   bailianImageModel,
+  bailianSpeechModel,
   modelInputClassName,
   type ModelOption,
   modelOption,
@@ -41,8 +42,9 @@ export function ModelConfigForm({
   const [pending, setPending] = useState<keyof typeof operations>();
   const [feedback, setFeedback] = useState<{ text: string; error?: boolean }>();
   const busy = pending !== undefined;
-  const isImage = option === "bailianImage";
-  const kind = isImage ? "imageGeneration" : "chat";
+  const { kind, protocol, baseUrl } = protocols[option];
+  const isImage = kind === "imageGeneration";
+  const isSpeech = kind === "speechSynthesis";
   const matchingModel = model?.kind === kind ? model : undefined;
 
   async function run(operation: keyof typeof operations) {
@@ -53,7 +55,7 @@ export function ModelConfigForm({
     const fields = new FormData(element);
     const key = String(fields.get("apiKey") ?? "").trim();
     const config = {
-      protocol: isImage ? "openai" : option,
+      protocol,
       kind,
       baseUrl: String(fields.get("baseUrl") ?? ""),
       modelName: String(fields.get("modelName") ?? ""),
@@ -69,7 +71,9 @@ export function ModelConfigForm({
         setFeedback({
           text: isImage
             ? "连接成功，模型已生成测试图片。"
-            : "连接成功，模型已响应测试请求。",
+            : isSpeech
+              ? "连接成功，模型已合成测试语音。"
+              : "连接成功，模型已响应测试请求。",
         });
       } else {
         const updated = await invoke<ModelSummary[]>(command, {
@@ -139,6 +143,11 @@ export function ModelConfigForm({
                       src={icon}
                       width={20}
                     />
+                  ) : choice === "dashscope" ? (
+                    <AudioLines
+                      aria-hidden="true"
+                      className="size-5 shrink-0"
+                    />
                   ) : (
                     <ImagePlus aria-hidden="true" className="size-5 shrink-0" />
                   )}
@@ -182,7 +191,9 @@ export function ModelConfigForm({
               >
                 {isImage
                   ? "填写百炼业务空间的 OpenAI 兼容地址，使用 API Key 对应的地域。"
-                  : "填写 API 根地址或完整接口地址。"}
+                  : isSpeech
+                    ? "将示例中的 {WorkspaceId} 替换为业务空间 ID，使用与 API Key 同地域的地址。"
+                    : "填写 API 根地址或完整接口地址。"}
               </p>
             </div>
             <input
@@ -192,7 +203,7 @@ export function ModelConfigForm({
               defaultValue={matchingModel?.baseUrl}
               id="model-url"
               name="baseUrl"
-              placeholder={protocols[option].baseUrl}
+              placeholder={baseUrl}
               required
               spellCheck={false}
               type="url"
@@ -210,7 +221,9 @@ export function ModelConfigForm({
                 className="text-xs/4 text-muted-foreground"
                 id="model-name-help"
               >
-                填写服务商提供的模型 ID。
+                {isSpeech
+                  ? "此接口预设的语音合成模型。"
+                  : "填写服务商提供的模型 ID。"}
               </p>
             </div>
             <input
@@ -219,10 +232,15 @@ export function ModelConfigForm({
               className={modelInputClassName}
               defaultValue={
                 matchingModel?.modelName ??
-                (isImage ? bailianImageModel : undefined)
+                (isSpeech
+                  ? bailianSpeechModel
+                  : isImage
+                    ? bailianImageModel
+                    : undefined)
               }
               id="model-name"
               name="modelName"
+              readOnly={isSpeech}
               required
               spellCheck={false}
             />
@@ -243,7 +261,7 @@ export function ModelConfigForm({
                   ? matchingModel
                     ? "已保存密钥，留空可保留。"
                     : "更改接口类型后，请输入新的 API Key 或移除已保存的密钥。"
-                  : isImage
+                  : kind !== "chat"
                     ? "测试连接需要百炼 API Key。"
                     : "无需认证的服务可留空。"}
               </p>
@@ -280,7 +298,9 @@ export function ModelConfigForm({
           <p className="text-xs/4 text-muted-foreground">
             {isImage
               ? "连接测试会生成 1 张 512 × 512 的图片，可能产生费用。"
-              : "连接测试会发送一条简短消息，可能产生少量 API 用量。"}
+              : isSpeech
+                ? "连接测试会合成一句短语音，可能产生少量 API 用量。"
+                : "连接测试会发送一条简短消息，可能产生少量 API 用量。"}
           </p>
           <div className="flex flex-wrap justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">

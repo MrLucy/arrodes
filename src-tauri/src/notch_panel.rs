@@ -31,6 +31,7 @@ mod macos {
     pub(super) const WINDOW: &str = "notch-panel";
     const UPLOAD: u8 = 1;
     const VOICE: u8 = 2;
+    const PODCAST: u8 = 3;
     // Yozai Medium v0.868, subset and renamed under fonts/OFL.txt.
     const DROP_CUE_FONT: &[u8] = include_bytes!("../fonts/ArrodesHandwriting-Medium.ttf");
     static APP: OnceLock<AppHandle> = OnceLock::new();
@@ -51,6 +52,7 @@ mod macos {
             match self.kind {
                 UPLOAD => Some("upload-file"),
                 VOICE => Some("voice"),
+                PODCAST => Some("podcast"),
                 _ => None,
             }
         }
@@ -66,6 +68,7 @@ mod macos {
             file_dropped: extern "C" fn(*const c_char, bool, f64, f64),
         );
         fn arrodes_set_notch_panel(kind: u8, width: f64, height: f64) -> bool;
+        fn arrodes_set_notch_podcast_playing(playing: bool);
         fn arrodes_notch_panel_content_ready(kind: u8);
     }
 
@@ -103,6 +106,13 @@ mod macos {
                 file_dropped,
             );
         }
+        if let Some(main) = app.get_webview_window("main") {
+            main.on_window_event(|event| {
+                if matches!(event, WindowEvent::Destroyed) {
+                    unsafe { arrodes_set_notch_podcast_playing(false) };
+                }
+            });
+        }
         Ok(())
     }
 
@@ -118,6 +128,9 @@ mod macos {
         } else {
             0
         };
+        if kind == PODCAST {
+            return Err("播客刘海面板由播放状态控制。".into());
+        }
         let (default_width, default_height) = if kind == VOICE {
             (416.0, 86.0)
         } else {
@@ -149,8 +162,18 @@ mod macos {
         match content {
             "upload-file" => Ok(UPLOAD),
             "voice" => Ok(VOICE),
+            "podcast" => Ok(PODCAST),
             _ => Err("未知的刘海面板。".into()),
         }
+    }
+
+    pub fn set_podcast_playing(window: WebviewWindow, playing: bool) -> Result<(), String> {
+        if window.label() != "main" {
+            return Err("仅主窗口可更新播客播放状态。".into());
+        }
+        window
+            .run_on_main_thread(move || unsafe { arrodes_set_notch_podcast_playing(playing) })
+            .map_err(|error| error.to_string())
     }
 
     pub fn mark_content_ready(window: tauri::WebviewWindow, content: &str) -> Result<(), String> {
@@ -283,6 +306,21 @@ pub async fn set_notch_panel_visible(
     #[cfg(not(target_os = "macos"))]
     {
         let _ = (app, visible, content, width, height);
+        Err("刘海面板仅支持 macOS。".into())
+    }
+}
+
+#[tauri::command]
+pub async fn set_notch_podcast_playing(
+    window: tauri::WebviewWindow,
+    playing: bool,
+) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    return macos::set_podcast_playing(window, playing);
+
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (window, playing);
         Err("刘海面板仅支持 macOS。".into())
     }
 }

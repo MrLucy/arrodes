@@ -107,6 +107,33 @@ const SCHEMA: &str = "
 
     CREATE INDEX IF NOT EXISTS notes_updated_at ON notes(updated_at DESC);
 
+    CREATE TABLE IF NOT EXISTS podcast_jobs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        note_id INTEGER NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
+        source_title TEXT NOT NULL,
+        source_markdown TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'queued'
+            CHECK (status IN ('queued', 'running', 'ready', 'failed')),
+        stage TEXT NOT NULL DEFAULT 'reading',
+        completed_segments INTEGER NOT NULL DEFAULT 0,
+        total_segments INTEGER NOT NULL DEFAULT 0,
+        briefs TEXT NOT NULL DEFAULT '[]',
+        plan TEXT,
+        scripts TEXT NOT NULL DEFAULT '[]',
+        episode TEXT,
+        error TEXT
+    ) STRICT;
+
+    CREATE INDEX IF NOT EXISTS podcast_jobs_note ON podcast_jobs(note_id, id DESC);
+    CREATE UNIQUE INDEX IF NOT EXISTS podcast_jobs_active_note ON podcast_jobs(note_id)
+        WHERE status IN ('queued', 'running');
+
+    CREATE TABLE IF NOT EXISTS podcast_cover_jobs (
+        job_id INTEGER PRIMARY KEY REFERENCES podcast_jobs(id) ON DELETE CASCADE,
+        prompt TEXT NOT NULL,
+        error TEXT
+    ) STRICT;
+
     CREATE TABLE IF NOT EXISTS recording_speakers (
         recording_id INTEGER NOT NULL REFERENCES recordings(id) ON DELETE CASCADE,
         speaker_id INTEGER NOT NULL CHECK (speaker_id >= 0),
@@ -114,6 +141,89 @@ const SCHEMA: &str = "
         PRIMARY KEY (recording_id, speaker_id)
     ) STRICT;
 ";
+
+const VOICE_CATALOG: &str = include_str!("voice_types.json");
+const VOICE_SCHEMA: &str = "
+    CREATE TABLE IF NOT EXISTS voice_type (
+        voice TEXT PRIMARY KEY NOT NULL,
+        name TEXT NOT NULL,
+        category TEXT NOT NULL,
+        gender TEXT NOT NULL,
+        trait TEXT,
+        accent TEXT,
+        local_name TEXT,
+        language TEXT,
+        language_code TEXT,
+        languages TEXT CHECK (json_type(languages) = 'array'),
+        dialects TEXT CHECK (json_type(dialects) = 'array'),
+        language_hints TEXT CHECK (json_type(language_hints) = 'object'),
+        scenes TEXT CHECK (json_type(scenes) = 'array'),
+        regions TEXT NOT NULL CHECK (json_type(regions) = 'array'),
+        ssml INTEGER NOT NULL CHECK (ssml IN (0, 1)),
+        instruct INTEGER NOT NULL CHECK (instruct IN (0, 1)),
+        word_timestamp INTEGER NOT NULL CHECK (word_timestamp IN (0, 1))
+    ) STRICT;
+
+    CREATE TABLE IF NOT EXISTS voice_catalog_metadata (
+        key TEXT PRIMARY KEY NOT NULL,
+        value TEXT NOT NULL CHECK (json_type(value) = 'object')
+    ) STRICT;
+";
+
+pub fn initialize(app_data_dir: &Path) -> Result<(), String> {
+    let mut db = open(app_data_dir)?;
+    let catalog = db
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .map_err(db_error)?;
+    // Keep the previous catalog available as an archive when upgrading its schema.
+    if has_column(&catalog, "voice_type", "age")? {
+        catalog
+            .execute("ALTER TABLE voice_type RENAME TO voice_type_legacy", [])
+            .map_err(db_error)?;
+    }
+    catalog.execute_batch(VOICE_SCHEMA).map_err(db_error)?;
+    catalog
+        .execute(
+            "INSERT INTO voice_type (
+                voice, name, category, gender, trait, accent, local_name, language,
+                language_code, languages, dialects, language_hints, scenes, regions,
+                ssml, instruct, word_timestamp
+             )
+             SELECT
+                seed.value ->> '$.voice',
+                seed.value ->> '$.name',
+                seed.value ->> '$.category',
+                seed.value ->> '$.gender',
+                seed.value ->> '$.trait',
+                seed.value ->> '$.accent',
+                seed.value ->> '$.local_name',
+                seed.value ->> '$.language',
+                seed.value ->> '$.language_code',
+                seed.value ->> '$.languages',
+                seed.value ->> '$.dialects',
+                seed.value ->> '$.language_hints',
+                seed.value ->> '$.scenes',
+                seed.value ->> '$.regions',
+                seed.value ->> '$.ssml',
+                seed.value ->> '$.instruct',
+                seed.value ->> '$.word_timestamp'
+             FROM json_each(?1, '$.voices') AS seed
+             WHERE NOT EXISTS (
+                SELECT 1 FROM voice_type WHERE voice = seed.value ->> '$.voice'
+             )",
+            [VOICE_CATALOG],
+        )
+        .map_err(db_error)?;
+    catalog
+        .execute(
+            "INSERT INTO voice_catalog_metadata (key, value)
+             VALUES ('emotion_control', json_extract(?1, '$.emotion_control'))
+             ON CONFLICT(key) DO NOTHING",
+            [VOICE_CATALOG],
+        )
+        .map_err(db_error)?;
+    catalog.commit().map_err(db_error)
+}
 
 pub fn open(app_data_dir: &Path) -> Result<Connection, String> {
     fs::create_dir_all(app_data_dir).map_err(|error| error.to_string())?;
@@ -465,4 +575,81 @@ fn path_text(path: &Path) -> Result<&str, String> {
 
 fn sql_bytes(bytes: u64) -> Result<i64, String> {
     i64::try_from(bytes).map_err(|_| "文件大小超出 SQLite 整数支持范围。".into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn initialize_restores_missing_voice_types_and_preserves_existing_rows() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path();
+        initialize(path).unwrap();
+        let db = open(path).unwrap();
+        let voice_count = || {
+            db.query_row("SELECT count(*) FROM voice_type", [], |row| {
+                row.get::<_, i64>(0)
+            })
+            .unwrap()
+        };
+        assert_eq!(voice_count(), 153);
+
+        db.execute(
+            "UPDATE voice_type SET name = '自定义名称' WHERE voice = 'longanhuan_v3.1'",
+            [],
+        )
+        .unwrap();
+        db.execute(
+            "DELETE FROM voice_type WHERE voice = 'longanlingxin_v3.1'",
+            [],
+        )
+        .unwrap();
+
+        initialize(path).unwrap();
+        initialize(path).unwrap();
+        let voice_name = |voice: &str| {
+            db.query_row(
+                "SELECT name FROM voice_type WHERE voice = ?1",
+                [voice],
+                |row| row.get::<_, String>(0),
+            )
+            .unwrap()
+        };
+        assert_eq!(voice_count(), 153);
+        assert_eq!(voice_name("longanhuan_v3.1"), "自定义名称");
+        assert_eq!(voice_name("longanlingxin_v3.1"), "龙安灵心_v3.1");
+    }
+
+    #[test]
+    fn initialize_archives_the_previous_voice_catalog() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path();
+        let db = open(path).unwrap();
+        db.execute_batch(
+            "CREATE TABLE voice_type (voice TEXT PRIMARY KEY, name TEXT NOT NULL, age TEXT NOT NULL);
+             INSERT INTO voice_type VALUES ('longanyang', '龙安洋', '20~30岁');",
+        )
+        .unwrap();
+
+        initialize(path).unwrap();
+        initialize(path).unwrap();
+
+        let archived_name: String = db
+            .query_row(
+                "SELECT name FROM voice_type_legacy WHERE voice = 'longanyang'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        let (voice_count, legacy_count): (i64, i64) = db
+            .query_row(
+                "SELECT count(*), count(*) FILTER (WHERE voice = 'longanyang') FROM voice_type",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(archived_name, "龙安洋");
+        assert_eq!((voice_count, legacy_count), (153, 0));
+    }
 }

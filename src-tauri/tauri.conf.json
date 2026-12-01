@@ -36,7 +36,9 @@
         "enable": true,
         "scope": [
           "$APPDATA/recordings/recording-*.wav",
-          "$APPDATA/notes/images/*"
+          "$APPDATA/notes/images/*",
+          "$APPDATA/voice/podcast-*.wav",
+          "$APPDATA/voice/podcast-*-cover.png"
         ]
       }
     }

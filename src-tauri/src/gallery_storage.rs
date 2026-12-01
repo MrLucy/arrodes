@@ -186,10 +186,7 @@ fn require_main_window(window: &WebviewWindow) -> Result<(), String> {
 }
 
 pub fn initialize(app: &AppHandle) -> Result<(), String> {
-    with_storage(app, |paths| {
-        database::open(&paths.app_data_dir)?;
-        paths.load().map(|_| ())
-    })
+    with_storage(app, |paths| paths.load().map(|_| ()))
 }
 
 #[tauri::command]

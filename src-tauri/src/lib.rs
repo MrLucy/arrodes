@@ -6,9 +6,12 @@ mod image_metadata;
 mod model_config;
 mod notch_panel;
 mod notes;
+mod podcast;
 mod qwen_asr;
 mod recording_audio;
 mod recordings;
+
+use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -17,8 +20,17 @@ pub fn run() {
         .manage(app_config::StorageLock::default())
         .manage(gallery_storage::GalleryAnalysisLock::default())
         .manage(model_config::chat::NoteChatRequests::default())
+        .manage(podcast::PodcastQueue::default())
         .manage(recordings::TranscriptionQueue::default())
         .setup(|app| {
+            if let Err(error) = app
+                .path()
+                .app_data_dir()
+                .map_err(|error| format!("无法定位应用数据目录。{error}"))
+                .and_then(|directory| database::initialize(&directory))
+            {
+                eprintln!("{error}");
+            }
             if let Err(error) = gallery_storage::initialize(app.handle()) {
                 eprintln!("{error}");
             }
@@ -26,6 +38,7 @@ pub fn run() {
                 eprintln!("{error}");
             }
             recordings::schedule(app.handle(), true, true);
+            podcast::schedule(app.handle(), true);
             #[cfg(target_os = "macos")]
             notch_panel::initialize(app.handle())?;
             Ok(())
@@ -61,7 +74,10 @@ pub fn run() {
             notes::create_note,
             notes::save_note,
             notes::save_note_image,
+            podcast::get_note_podcast,
+            podcast::start_note_podcast,
             notch_panel::set_notch_panel_visible,
+            notch_panel::set_notch_podcast_playing,
             notch_panel::get_notch_panel_state,
             notch_panel::notch_panel_content_ready,
             notch_panel::take_notch_drops,

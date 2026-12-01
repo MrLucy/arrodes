@@ -1,0 +1,2992 @@
+{
+  "voices": [
+    {
+      "voice": "longanhuan_v3.1",
+      "name": "龙安欢_v3.1",
+      "category": "多语种与方言音色",
+      "gender": "女",
+      "languages": [
+        "中文（普通话）",
+        "英文",
+        "日语",
+        "韩语",
+        "法语",
+        "德语",
+        "葡萄牙语",
+        "意大利语",
+        "越南语",
+        "印尼语"
+      ],
+      "dialects": [
+        "上海话",
+        "广东话",
+        "东北话",
+        "重庆话",
+        "陕西话",
+        "云南话",
+        "宁波话",
+        "甘肃话"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ],
+      "language_hints": {
+        "日语": "ja",
+        "韩语": "ko",
+        "法语": "fr",
+        "德语": "de",
+        "葡萄牙语": "pt",
+        "意大利语": "it",
+        "越南语": "vi",
+        "印尼语": "id",
+        "上海话": "zh-sh",
+        "广东话": "zh-yue",
+        "东北话": "zh-ne",
+        "重庆话": "zh-cq",
+        "陕西话": "zh-sx",
+        "云南话": "zh-yn",
+        "宁波话": "zh-nb",
+        "甘肃话": "zh-gs"
+      }
+    },
+    {
+      "voice": "longanlingxin_v3.1",
+      "name": "龙安灵心_v3.1",
+      "category": "多语种与方言音色",
+      "gender": "女",
+      "languages": [
+        "中文（普通话）",
+        "英文",
+        "日语",
+        "韩语",
+        "法语",
+        "德语",
+        "葡萄牙语",
+        "意大利语",
+        "越南语",
+        "印尼语"
+      ],
+      "dialects": [
+        "上海话",
+        "广东话",
+        "东北话",
+        "重庆话",
+        "陕西话",
+        "云南话",
+        "宁波话",
+        "甘肃话"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ],
+      "language_hints": {
+        "日语": "ja",
+        "韩语": "ko",
+        "法语": "fr",
+        "德语": "de",
+        "葡萄牙语": "pt",
+        "意大利语": "it",
+        "越南语": "vi",
+        "印尼语": "id",
+        "上海话": "zh-sh",
+        "广东话": "zh-yue",
+        "东北话": "zh-ne",
+        "重庆话": "zh-cq",
+        "陕西话": "zh-sx",
+        "云南话": "zh-yn",
+        "宁波话": "zh-nb",
+        "甘肃话": "zh-gs"
+      }
+    },
+    {
+      "voice": "longanfengyue_v3.1",
+      "name": "龙安风悦_v3.1",
+      "category": "多语种与方言音色",
+      "gender": "女",
+      "languages": [
+        "中文（普通话）",
+        "英文",
+        "日语",
+        "韩语",
+        "法语",
+        "德语",
+        "葡萄牙语",
+        "意大利语",
+        "越南语",
+        "印尼语"
+      ],
+      "dialects": [
+        "上海话",
+        "广东话",
+        "东北话",
+        "重庆话",
+        "陕西话",
+        "云南话",
+        "宁波话",
+        "甘肃话"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ],
+      "language_hints": {
+        "日语": "ja",
+        "韩语": "ko",
+        "法语": "fr",
+        "德语": "de",
+        "葡萄牙语": "pt",
+        "意大利语": "it",
+        "越南语": "vi",
+        "印尼语": "id",
+        "上海话": "zh-sh",
+        "广东话": "zh-yue",
+        "东北话": "zh-ne",
+        "重庆话": "zh-cq",
+        "陕西话": "zh-sx",
+        "云南话": "zh-yn",
+        "宁波话": "zh-nb",
+        "甘肃话": "zh-gs"
+      }
+    },
+    {
+      "voice": "xunanchuan_v3.1",
+      "name": "许南川",
+      "category": "多语种与方言音色",
+      "gender": "男",
+      "languages": [
+        "中文（普通话）",
+        "英文",
+        "日语",
+        "韩语",
+        "法语",
+        "德语",
+        "葡萄牙语",
+        "意大利语",
+        "越南语",
+        "印尼语"
+      ],
+      "dialects": [
+        "上海话",
+        "广东话",
+        "东北话",
+        "重庆话",
+        "陕西话",
+        "云南话",
+        "宁波话",
+        "甘肃话"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ],
+      "language_hints": {
+        "日语": "ja",
+        "韩语": "ko",
+        "法语": "fr",
+        "德语": "de",
+        "葡萄牙语": "pt",
+        "意大利语": "it",
+        "越南语": "vi",
+        "印尼语": "id",
+        "上海话": "zh-sh",
+        "广东话": "zh-yue",
+        "东北话": "zh-ne",
+        "重庆话": "zh-cq",
+        "陕西话": "zh-sx",
+        "云南话": "zh-yn",
+        "宁波话": "zh-nb",
+        "甘肃话": "zh-gs"
+      }
+    },
+    {
+      "voice": "yuxiaoyun_v3.1",
+      "name": "于小云",
+      "category": "精品中文音色",
+      "gender": "女",
+      "trait": "元气、亲切、自然",
+      "scenes": [
+        "广告营销",
+        "广播",
+        "客服助手",
+        "旁白"
+      ],
+      "languages": [
+        "中文（普通话）"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "qiaoxiaojiao_v3.1",
+      "name": "乔小娇",
+      "category": "精品中文音色",
+      "gender": "女",
+      "trait": "俏丽、可爱",
+      "scenes": [
+        "广告营销",
+        "客服助手",
+        "有声书"
+      ],
+      "languages": [
+        "中文（普通话）"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "xiaxiaochen_v3.1",
+      "name": "夏小晨",
+      "category": "精品中文音色",
+      "gender": "女",
+      "trait": "元气、明亮",
+      "scenes": [
+        "广告营销",
+        "有声书"
+      ],
+      "languages": [
+        "中文（普通话）"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "anmingyuan_v3.1",
+      "name": "安明远",
+      "category": "精品中文音色",
+      "gender": "男",
+      "trait": "清亮、自然",
+      "scenes": [
+        "广告营销",
+        "有声书",
+        "旁白"
+      ],
+      "languages": [
+        "中文（普通话）"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "wenhuaiqing_v3.1",
+      "name": "温怀清",
+      "category": "精品中文音色",
+      "gender": "女",
+      "trait": "清亮、柔和",
+      "scenes": [
+        "儿童故事",
+        "客服助手",
+        "广告营销",
+        "新闻播报"
+      ],
+      "languages": [
+        "中文（普通话）"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "anxiaolan_v3.1",
+      "name": "安小岚",
+      "category": "精品中文音色",
+      "gender": "女",
+      "trait": "清甜、纯净",
+      "scenes": [
+        "有声书",
+        "客服助手",
+        "旁白",
+        "新闻播报",
+        "广告营销"
+      ],
+      "languages": [
+        "中文（普通话）"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "xieshurou_v3.1",
+      "name": "谢舒柔",
+      "category": "精品中文音色",
+      "gender": "女",
+      "trait": "柔和、自然、知性",
+      "scenes": [
+        "有声书",
+        "客服助手",
+        "旁白"
+      ],
+      "languages": [
+        "中文（普通话）"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "baiqinglan_v3.1",
+      "name": "白清岚",
+      "category": "精品中文音色",
+      "gender": "女",
+      "trait": "明亮、清纯",
+      "scenes": [
+        "语音助手",
+        "客服助手"
+      ],
+      "languages": [
+        "中文（普通话）"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "xuyuyuan_v3.1",
+      "name": "许玉远",
+      "category": "精品中文音色",
+      "gender": "女",
+      "trait": "知性、成熟、质感",
+      "scenes": [
+        "广告营销",
+        "新闻播报",
+        "旁白",
+        "客服助手",
+        "有声书"
+      ],
+      "languages": [
+        "中文（普通话）"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "anruorou_v3.1",
+      "name": "安若柔",
+      "category": "精品中文音色",
+      "gender": "女",
+      "trait": "气声、知性",
+      "scenes": [
+        "旁白",
+        "语音助手"
+      ],
+      "languages": [
+        "中文（普通话）"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "wenhuaizhi_v3.1",
+      "name": "闻怀之",
+      "category": "精品中文音色",
+      "gender": "女",
+      "trait": "稳重、成熟",
+      "scenes": [
+        "有声书",
+        "新闻播报",
+        "广告营销",
+        "客服助手",
+        "旁白"
+      ],
+      "languages": [
+        "中文（普通话）"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "xiaoxingzhi_v3.1",
+      "name": "萧行之",
+      "category": "精品中文音色",
+      "gender": "女",
+      "trait": "端庄、贵气",
+      "scenes": [
+        "新闻播报",
+        "有声书",
+        "旁白",
+        "客服助手"
+      ],
+      "languages": [
+        "中文（普通话）"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "guyunshu_v3.1",
+      "name": "顾云舒",
+      "category": "精品中文音色",
+      "gender": "女",
+      "trait": "成熟、稳重",
+      "scenes": [
+        "音乐电台",
+        "客服助手",
+        "有声书",
+        "旁白"
+      ],
+      "languages": [
+        "中文（普通话）"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "huozhuoshi_v3.1",
+      "name": "霍拙石",
+      "category": "精品中文音色",
+      "gender": "男",
+      "trait": "清亮",
+      "scenes": [
+        "有声书",
+        "广告营销",
+        "旁白"
+      ],
+      "languages": [
+        "中文（普通话）"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "yeqinghe_v3.1",
+      "name": "叶清禾",
+      "category": "精品中文音色",
+      "gender": "女",
+      "trait": "亲切、温柔",
+      "scenes": [
+        "有声书",
+        "广告营销",
+        "旁白",
+        "客服助手"
+      ],
+      "languages": [
+        "中文（普通话）"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "yunhuanhuan_v3.1",
+      "name": "云欢欢",
+      "category": "精品中文音色",
+      "gender": "女",
+      "trait": "高亢、热情",
+      "scenes": [
+        "有声书",
+        "旁白",
+        "客服助手"
+      ],
+      "languages": [
+        "中文（普通话）"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "xuxiaoqiao_v3.1",
+      "name": "徐小俏",
+      "category": "精品中文音色",
+      "gender": "女",
+      "trait": "自然、俏皮",
+      "scenes": [
+        "有声书",
+        "旁白",
+        "客服助手"
+      ],
+      "languages": [
+        "中文（普通话）"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "baianran_v3.1",
+      "name": "白安然",
+      "category": "精品中文音色",
+      "gender": "女",
+      "trait": "低沉、浑厚、气声",
+      "scenes": [
+        "配音讲解",
+        "有声书",
+        "旁白"
+      ],
+      "languages": [
+        "中文（普通话）"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "xuyanchu_v3.1",
+      "name": "许言初",
+      "category": "精品中文音色",
+      "gender": "女",
+      "trait": "沉稳、磁性",
+      "scenes": [
+        "新闻播报",
+        "有声书"
+      ],
+      "languages": [
+        "中文（普通话）"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "yezhiqing_v3.1",
+      "name": "叶知晴",
+      "category": "精品中文音色",
+      "gender": "女",
+      "trait": "轻快、自然",
+      "scenes": [
+        "儿童故事",
+        "客服助手",
+        "语音助手"
+      ],
+      "languages": [
+        "中文（普通话）"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "andi_v3.1",
+      "name": "安迪",
+      "category": "精品中文音色",
+      "gender": "男",
+      "trait": "ABC口音",
+      "scenes": [
+        "语音助手"
+      ],
+      "languages": [
+        "中文（普通话）"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "anyuqing_v3.1",
+      "name": "安语晴",
+      "category": "精品中文音色",
+      "gender": "女",
+      "trait": "甜妹",
+      "scenes": [
+        "语音助手",
+        "旁白",
+        "新闻播报"
+      ],
+      "languages": [
+        "中文（普通话）"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "linxiaoling_v3.1",
+      "name": "林小灵",
+      "category": "精品中文音色",
+      "gender": "女",
+      "trait": "甜妹",
+      "scenes": [
+        "语音助手"
+      ],
+      "languages": [
+        "中文（普通话）"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "longfeifei_v3.1",
+      "name": "龙菲菲_v3.1",
+      "category": "精品中文音色",
+      "gender": "女",
+      "trait": "甜妹",
+      "scenes": [
+        "社交陪伴"
+      ],
+      "languages": [
+        "中文（普通话）"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "longjing_v3.1",
+      "name": "龙婧_v3.1",
+      "category": "精品中文音色",
+      "gender": "女",
+      "trait": "质感、沉稳",
+      "scenes": [
+        "新闻播报"
+      ],
+      "languages": [
+        "中文（普通话）"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "longqiang_v3.1",
+      "name": "龙嫱_v3.1",
+      "category": "精品中文音色",
+      "gender": "女",
+      "trait": "浪漫、风情",
+      "scenes": [
+        "社交陪伴"
+      ],
+      "languages": [
+        "中文（普通话）"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "longyan_v3.1",
+      "name": "龙颜_v3.1",
+      "category": "精品中文音色",
+      "gender": "女",
+      "trait": "温暖、自然、亲切",
+      "scenes": [
+        "社交陪伴"
+      ],
+      "languages": [
+        "中文（普通话）"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "longxiaobai_v3.1",
+      "name": "龙小白_v3.1",
+      "category": "精品中文音色",
+      "gender": "女",
+      "trait": "磁性、质感",
+      "scenes": [
+        "新闻播报"
+      ],
+      "languages": [
+        "中文（普通话）"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "longyue_v3.1",
+      "name": "龙悦_v3.1",
+      "category": "精品中文音色",
+      "gender": "女",
+      "trait": "温暖、磁性",
+      "scenes": [
+        "有声书"
+      ],
+      "languages": [
+        "中文（普通话）"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "longcheng_v3.1",
+      "name": "龙橙_v3.1",
+      "category": "精品中文音色",
+      "gender": "男",
+      "trait": "智慧、磁性",
+      "scenes": [
+        "社交陪伴"
+      ],
+      "languages": [
+        "中文（普通话）"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "longlaotie_v3.1",
+      "name": "龙老铁_v3.1",
+      "category": "精品中文音色",
+      "gender": "男",
+      "trait": "东北、直率",
+      "scenes": [
+        "方言"
+      ],
+      "languages": [
+        "中文（普通话）"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "longshao_v3.1",
+      "name": "龙邵_v3.1",
+      "category": "精品中文音色",
+      "gender": "男",
+      "trait": "积极、元气",
+      "scenes": [
+        "社交陪伴"
+      ],
+      "languages": [
+        "中文（普通话）"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "longshu_v3.1",
+      "name": "龙书_v3.1",
+      "category": "精品中文音色",
+      "gender": "男",
+      "trait": "沉稳、磁性",
+      "scenes": [
+        "新闻播报"
+      ],
+      "languages": [
+        "中文（普通话）"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "longze_v3.1",
+      "name": "龙泽_v3.1",
+      "category": "精品中文音色",
+      "gender": "男",
+      "trait": "温暖、元气、自然",
+      "scenes": [
+        "社交陪伴"
+      ],
+      "languages": [
+        "中文（普通话）"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "longhao_v3.1",
+      "name": "龙浩_v3.1",
+      "category": "精品中文音色",
+      "gender": "男",
+      "trait": "多情、忧郁",
+      "scenes": [
+        "社交陪伴"
+      ],
+      "languages": [
+        "中文（普通话）"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "longjin_v3.1",
+      "name": "龙津_v3.1",
+      "category": "精品中文音色",
+      "gender": "男",
+      "trait": "优雅、温润",
+      "scenes": [
+        "诗词朗诵"
+      ],
+      "languages": [
+        "中文（普通话）"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "longnan_v3.1",
+      "name": "龙楠_v3.1",
+      "category": "精品中文音色",
+      "gender": "男",
+      "trait": "睿智",
+      "scenes": [
+        "有声书"
+      ],
+      "languages": [
+        "中文（普通话）"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "longshuo_v3.1",
+      "name": "龙硕_v3.1",
+      "category": "精品中文音色",
+      "gender": "男",
+      "trait": "博才、干练",
+      "scenes": [
+        "新闻播报"
+      ],
+      "languages": [
+        "中文（普通话）"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "longtian_v3.1",
+      "name": "龙天_v3.1",
+      "category": "精品中文音色",
+      "gender": "男",
+      "trait": "磁性、理智",
+      "scenes": [
+        "社交陪伴"
+      ],
+      "languages": [
+        "中文（普通话）"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "longxiaocheng_v3.1",
+      "name": "龙小诚_v3.1",
+      "category": "精品中文音色",
+      "gender": "男",
+      "trait": "磁性、低音",
+      "scenes": [
+        "社交陪伴"
+      ],
+      "languages": [
+        "中文（普通话）"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "longke_v3.1",
+      "name": "龙可_v3.1",
+      "category": "精品中文音色",
+      "gender": "儿童",
+      "trait": "懵懂",
+      "scenes": [
+        "童声"
+      ],
+      "languages": [
+        "中文（普通话）"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "loongbella_v3.1",
+      "name": "Bella_v3.1",
+      "category": "精品中文音色",
+      "gender": "女",
+      "trait": "干练、磁性、知性",
+      "scenes": [
+        "英文",
+        "新闻播报"
+      ],
+      "languages": [
+        "中文（普通话）",
+        "英文"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "Emily_v3.1",
+      "name": "Emily",
+      "category": "精品英文音色",
+      "gender": "女",
+      "accent": "英式女声",
+      "languages": [
+        "英文"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "Luna_v3.1",
+      "name": "Luna",
+      "category": "精品英文音色",
+      "gender": "女",
+      "accent": "英式女声",
+      "languages": [
+        "英文"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "Eric_v3.1",
+      "name": "Eric",
+      "category": "精品英文音色",
+      "gender": "男",
+      "accent": "英式男声",
+      "languages": [
+        "英文"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "Luca_v3.1",
+      "name": "Luca",
+      "category": "精品英文音色",
+      "gender": "男",
+      "accent": "英式男声",
+      "languages": [
+        "英文"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "Abby_v3.1",
+      "name": "Abby",
+      "category": "精品英文音色",
+      "gender": "女",
+      "accent": "美式女声",
+      "languages": [
+        "英文"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "Annie_v3.1",
+      "name": "Annie",
+      "category": "精品英文音色",
+      "gender": "女",
+      "accent": "美式女声",
+      "languages": [
+        "英文"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "Ava_v3.1",
+      "name": "Ava",
+      "category": "精品英文音色",
+      "gender": "女",
+      "accent": "美式女声",
+      "languages": [
+        "英文"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "Beth_v3.1",
+      "name": "Beth",
+      "category": "精品英文音色",
+      "gender": "女",
+      "accent": "美式女声",
+      "languages": [
+        "英文"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "Betty_v3.1",
+      "name": "Betty",
+      "category": "精品英文音色",
+      "gender": "女",
+      "accent": "美式女声",
+      "languages": [
+        "英文"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "Cally_v3.1",
+      "name": "Cally",
+      "category": "精品英文音色",
+      "gender": "女",
+      "accent": "美式女声",
+      "languages": [
+        "英文"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "Cindy_v3.1",
+      "name": "Cindy",
+      "category": "精品英文音色",
+      "gender": "女",
+      "accent": "美式女声",
+      "languages": [
+        "英文"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "Donna_v3.1",
+      "name": "Donna",
+      "category": "精品英文音色",
+      "gender": "女",
+      "accent": "美式女声",
+      "languages": [
+        "英文"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "Andy_v3.1",
+      "name": "Andy",
+      "category": "精品英文音色",
+      "gender": "男",
+      "accent": "美式男声",
+      "languages": [
+        "英文"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "Brian_v3.1",
+      "name": "Brian",
+      "category": "精品英文音色",
+      "gender": "男",
+      "accent": "美式男声",
+      "languages": [
+        "英文"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "David_v3.1",
+      "name": "David",
+      "category": "精品英文音色",
+      "gender": "男",
+      "accent": "美式男声",
+      "languages": [
+        "英文"
+      ],
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "longanyuanfei_v3.1",
+      "name": "龙安元妃_v3.1",
+      "category": "其他系统音色",
+      "gender": "女",
+      "trait": "高傲妃子音",
+      "scenes": [
+        "社交陪伴"
+      ],
+      "languages": null,
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "longjielidou_v3.1",
+      "name": "龙杰力豆_v3.1",
+      "category": "其他系统音色",
+      "gender": "男",
+      "trait": "天真男童音",
+      "scenes": [
+        "儿童陪伴"
+      ],
+      "languages": null,
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "longanlingxi_v3.1",
+      "name": "龙安灵希_v3.1",
+      "category": "其他系统音色",
+      "gender": "女",
+      "trait": "可爱甜美音",
+      "scenes": [
+        "社交陪伴（精品中文）"
+      ],
+      "languages": null,
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "longhuohuo_v3.1",
+      "name": "龙火火_v3.1",
+      "category": "其他系统音色",
+      "gender": "男",
+      "trait": "顽皮少年音",
+      "scenes": [
+        "角色音"
+      ],
+      "languages": null,
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "longyingtao_v3.1",
+      "name": "龙应桃_v3.1",
+      "category": "其他系统音色",
+      "gender": "女",
+      "trait": "温柔淡定女",
+      "scenes": [
+        "客服"
+      ],
+      "languages": null,
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "longanya_v3.1",
+      "name": "龙安雅_v3.1",
+      "category": "其他系统音色",
+      "gender": "女",
+      "trait": "高雅气质女",
+      "scenes": [
+        "社交陪伴"
+      ],
+      "languages": null,
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "longwan_v3.1",
+      "name": "龙婉_v3.1",
+      "category": "其他系统音色",
+      "gender": "女",
+      "trait": "细腻柔声女",
+      "scenes": [
+        "社交陪伴"
+      ],
+      "languages": null,
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "longxing_v3.1",
+      "name": "龙星_v3.1",
+      "category": "其他系统音色",
+      "gender": "女",
+      "trait": "温婉邻家女",
+      "scenes": [
+        "社交陪伴"
+      ],
+      "languages": null,
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "longhua_v3.1",
+      "name": "龙华_v3.1",
+      "category": "其他系统音色",
+      "gender": "女",
+      "trait": "元气甜美女",
+      "scenes": [
+        "社交陪伴"
+      ],
+      "languages": null,
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "longhan_v3.1",
+      "name": "龙寒_v3.1",
+      "category": "其他系统音色",
+      "gender": "男",
+      "trait": "温暖痴情男",
+      "scenes": [
+        "社交陪伴"
+      ],
+      "languages": null,
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "longanzhi_v3.1",
+      "name": "龙安智_v3.1",
+      "category": "其他系统音色",
+      "gender": "男",
+      "trait": "睿智轻熟男",
+      "scenes": [
+        "社交陪伴"
+      ],
+      "languages": null,
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "longzhe_v3.1",
+      "name": "龙哲_v3.1",
+      "category": "其他系统音色",
+      "gender": "男",
+      "trait": "呆板大暖男",
+      "scenes": [
+        "社交陪伴"
+      ],
+      "languages": null,
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "longanyang_v3.1",
+      "name": "龙安洋_v3.1",
+      "category": "其他系统音色",
+      "gender": "男",
+      "trait": "阳光大男孩",
+      "scenes": [
+        "社交陪伴（标杆音色）"
+      ],
+      "languages": null,
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "libai_v3.1",
+      "name": "李白_v3.1",
+      "category": "其他系统音色",
+      "gender": "男",
+      "trait": "古代诗仙男",
+      "scenes": [
+        "诗词朗诵"
+      ],
+      "languages": null,
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "longling_v3.1",
+      "name": "龙铃_v3.1",
+      "category": "其他系统音色",
+      "gender": "女",
+      "trait": "稚气呆板女",
+      "scenes": [
+        "童声"
+      ],
+      "languages": null,
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "longniuniu_v3.1",
+      "name": "龙牛牛_v3.1",
+      "category": "其他系统音色",
+      "gender": "男",
+      "trait": "阳光男童声",
+      "scenes": [
+        "消费电子-儿童有声书"
+      ],
+      "languages": null,
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "longshanshan_v3.1",
+      "name": "龙闪闪_v3.1",
+      "category": "其他系统音色",
+      "gender": "男",
+      "trait": "戏剧化童声",
+      "scenes": [
+        "消费电子-儿童有声书"
+      ],
+      "languages": null,
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "longpaopao_v3.1",
+      "name": "龙泡泡_v3.1",
+      "category": "其他系统音色",
+      "gender": "女",
+      "trait": "飞天泡泡音",
+      "scenes": [
+        "消费电子-儿童陪伴"
+      ],
+      "languages": null,
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "loongstella_v3.1",
+      "name": "loongstella_v3.1",
+      "category": "其他系统音色",
+      "gender": "女",
+      "trait": "飒爽利落女",
+      "scenes": [
+        "新闻播报"
+      ],
+      "languages": null,
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "longyuan_v3.1",
+      "name": "龙媛_v3.1",
+      "category": "其他系统音色",
+      "gender": "女",
+      "trait": "温暖治愈女",
+      "scenes": [
+        "有声书"
+      ],
+      "languages": null,
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "longmiao_v3.1",
+      "name": "龙妙_v3.1",
+      "category": "其他系统音色",
+      "gender": "女",
+      "trait": "抑扬顿挫女",
+      "scenes": [
+        "有声书"
+      ],
+      "languages": null,
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "longsanshu_v3.1",
+      "name": "龙三叔_v3.1",
+      "category": "其他系统音色",
+      "gender": "男",
+      "trait": "沉稳质感男",
+      "scenes": [
+        "有声书"
+      ],
+      "languages": null,
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "longanli_v3.1",
+      "name": "龙安莉_v3.1",
+      "category": "其他系统音色",
+      "gender": "女",
+      "trait": "利落从容女",
+      "scenes": [
+        "语音助手"
+      ],
+      "languages": null,
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "longanwen_v3.1",
+      "name": "龙安温_v3.1",
+      "category": "其他系统音色",
+      "gender": "女",
+      "trait": "优雅知性女",
+      "scenes": [
+        "语音助手"
+      ],
+      "languages": null,
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "longanlang_v3.1",
+      "name": "龙安朗_v3.1",
+      "category": "其他系统音色",
+      "gender": "男",
+      "trait": "清爽利落男",
+      "scenes": [
+        "语音助手"
+      ],
+      "languages": null,
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "longxiaoxia_v3.1",
+      "name": "龙小夏_v3.1",
+      "category": "其他系统音色",
+      "gender": "女",
+      "trait": "沉稳权威女",
+      "scenes": [
+        "语音助手"
+      ],
+      "languages": null,
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "longanchong_v3.1",
+      "name": "龙安冲_v3.1",
+      "category": "其他系统音色",
+      "gender": "男",
+      "trait": "激情推销男",
+      "scenes": [
+        "直播带货"
+      ],
+      "languages": null,
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-zora_bg",
+      "name": "Zora",
+      "local_name": "Зора",
+      "category": "小语种音色",
+      "gender": "男",
+      "language": "保加利亚语",
+      "language_code": "bg",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-linde_nl",
+      "name": "Linde",
+      "local_name": "Linde",
+      "category": "小语种音色",
+      "gender": "男",
+      "language": "荷兰语",
+      "language_code": "nl",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-hajnal_hu",
+      "name": "Hajnal",
+      "local_name": "Hajnal",
+      "category": "小语种音色",
+      "gender": "女",
+      "language": "匈牙利语",
+      "language_code": "hu",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-senin_ro",
+      "name": "Senin",
+      "local_name": "Senin",
+      "category": "小语种音色",
+      "gender": "男",
+      "language": "罗马尼亚语",
+      "language_code": "ro",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-birk_da",
+      "name": "Birk",
+      "local_name": "Birk",
+      "category": "小语种音色",
+      "gender": "男",
+      "language": "丹麦语",
+      "language_code": "da",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-lipa_hr",
+      "name": "Lipa",
+      "local_name": "Lipa",
+      "category": "小语种音色",
+      "gender": "男",
+      "language": "克罗地亚语",
+      "language_code": "hr",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-avgi_el",
+      "name": "Avgi",
+      "local_name": "Αυγή",
+      "category": "小语种音色",
+      "gender": "男",
+      "language": "希腊语",
+      "language_code": "el",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-jitrenka_cs",
+      "name": "Jitrenka",
+      "local_name": "Jitřenka",
+      "category": "小语种音色",
+      "gender": "男",
+      "language": "捷克语",
+      "language_code": "cs",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-solglimt_nn",
+      "name": "Solglimt",
+      "local_name": "Solglimt",
+      "category": "小语种音色",
+      "gender": "男",
+      "language": "挪威语",
+      "language_code": "nn",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-glimma_sv",
+      "name": "Glimma",
+      "local_name": "Glimma",
+      "category": "小语种音色",
+      "gender": "女",
+      "language": "瑞典语",
+      "language_code": "sv",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-svar_hi",
+      "name": "Svar",
+      "local_name": "स्वर",
+      "category": "小语种音色",
+      "gender": "男",
+      "language": "印地语",
+      "language_code": "hi",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-iskra_sk",
+      "name": "Iskra",
+      "local_name": "Iskra",
+      "category": "小语种音色",
+      "gender": "女",
+      "language": "斯洛伐克语",
+      "language_code": "sk",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-aava_fi",
+      "name": "Aava",
+      "local_name": "Aava",
+      "category": "小语种音色",
+      "gender": "男",
+      "language": "芬兰语",
+      "language_code": "fi",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-sahar_ur",
+      "name": "Sahar",
+      "local_name": "سحر",
+      "category": "小语种音色",
+      "gender": "男",
+      "language": "乌尔都语",
+      "language_code": "ur",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-jasna_sr",
+      "name": "Jasna",
+      "local_name": "Јасна",
+      "category": "小语种音色",
+      "gender": "男",
+      "language": "塞尔维亚语",
+      "language_code": "sr",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-brisa_es_mx",
+      "name": "Brisa",
+      "local_name": "Brisa",
+      "category": "小语种音色",
+      "gender": "女",
+      "language": "墨西哥西班牙语",
+      "language_code": "mx",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-ausra_lt",
+      "name": "Ausra",
+      "local_name": "Aušra",
+      "category": "小语种音色",
+      "gender": "男",
+      "language": "立陶宛语",
+      "language_code": "lt",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-rasa_lv",
+      "name": "Rasa",
+      "local_name": "Rasa",
+      "category": "小语种音色",
+      "gender": "女",
+      "language": "拉脱维亚语",
+      "language_code": "lv",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-deniz_tr",
+      "name": "Deniz",
+      "local_name": "Deniz",
+      "category": "小语种音色",
+      "gender": "男",
+      "language": "土耳其语",
+      "language_code": "tr",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-ava_fa",
+      "name": "Ava",
+      "local_name": "آوا",
+      "category": "小语种音色",
+      "gender": "男",
+      "language": "波斯语",
+      "language_code": "fa",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-or_he",
+      "name": "Or",
+      "local_name": "אור",
+      "category": "小语种音色",
+      "gender": "男",
+      "language": "希伯来语",
+      "language_code": "he",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-ayalguu_mn",
+      "name": "Ayalguu",
+      "local_name": "Аялгуу",
+      "category": "小语种音色",
+      "gender": "男",
+      "language": "蒙古语",
+      "language_code": "mn",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-zarja_sl",
+      "name": "Zarja",
+      "local_name": "Zarja",
+      "category": "小语种音色",
+      "gender": "男",
+      "language": "斯洛文尼亚语",
+      "language_code": "sl",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-ishiq_az",
+      "name": "Ishiq",
+      "local_name": "İşıq",
+      "category": "小语种音色",
+      "gender": "男",
+      "language": "阿塞拜疆语",
+      "language_code": "az",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-zorza_pl",
+      "name": "Zorza",
+      "local_name": "Zorza",
+      "category": "小语种音色",
+      "gender": "男",
+      "language": "波兰语",
+      "language_code": "pl",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-alba_ca",
+      "name": "Alba",
+      "local_name": "Alba",
+      "category": "小语种音色",
+      "gender": "男",
+      "language": "加泰罗尼亚语",
+      "language_code": "ca",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-romduol_km",
+      "name": "Romduol",
+      "local_name": "រំដួល",
+      "category": "小语种音色",
+      "gender": "男",
+      "language": "高棉语",
+      "language_code": "km",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-aurora_pt_br",
+      "name": "Aurora",
+      "local_name": "Aurora",
+      "category": "小语种音色",
+      "gender": "男",
+      "language": "巴西葡萄牙语",
+      "language_code": "br",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-dao_lo",
+      "name": "Dao",
+      "local_name": "ດາວ",
+      "category": "小语种音色",
+      "gender": "男",
+      "language": "老挝语",
+      "language_code": "lo",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-tsiskari_ka",
+      "name": "Tsiskari",
+      "local_name": "ცისკარი",
+      "category": "小语种音色",
+      "gender": "男",
+      "language": "格鲁吉亚语",
+      "language_code": "ka",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-lente_af",
+      "name": "Lente",
+      "local_name": "Lente",
+      "category": "小语种音色",
+      "gender": "女",
+      "language": "南非荷兰语",
+      "language_code": "af",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-kiran_ne",
+      "name": "Kiran",
+      "local_name": "किरण",
+      "category": "小语种音色",
+      "gender": "男",
+      "language": "尼泊尔语",
+      "language_code": "ne",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-zorka_be",
+      "name": "Zorka",
+      "local_name": "Зорка",
+      "category": "小语种音色",
+      "gender": "女",
+      "language": "白俄罗斯语",
+      "language_code": "be",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-nilaav_ml",
+      "name": "Nilaav",
+      "local_name": "നിലാവ്",
+      "category": "小语种音色",
+      "gender": "女",
+      "language": "马拉雅拉姆语",
+      "language_code": "ml",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-staer_lb",
+      "name": "Staer",
+      "local_name": "Stär",
+      "category": "小语种音色",
+      "gender": "女",
+      "language": "卢森堡语",
+      "language_code": "lb",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-drita_sq",
+      "name": "Drita",
+      "local_name": "Drita",
+      "category": "小语种音色",
+      "gender": "男",
+      "language": "阿尔巴尼亚语",
+      "language_code": "sq",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-nila_ta",
+      "name": "Nila",
+      "local_name": "நிலா",
+      "category": "小语种音色",
+      "gender": "女",
+      "language": "泰米尔语",
+      "language_code": "ta",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-aruna_si",
+      "name": "Aruna",
+      "local_name": "අරුණ",
+      "category": "小语种音色",
+      "gender": "男",
+      "language": "僧伽罗语",
+      "language_code": "si",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-vennela_te",
+      "name": "Vennela",
+      "local_name": "వెన్నెల",
+      "category": "小语种音色",
+      "gender": "男",
+      "language": "泰卢固语",
+      "language_code": "te",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-sade_et",
+      "name": "Sade",
+      "local_name": "Säde",
+      "category": "小语种音色",
+      "gender": "女",
+      "language": "爱沙尼亚语",
+      "language_code": "et",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-bituon_ceb",
+      "name": "Bituon",
+      "local_name": "Bituon",
+      "category": "小语种音色",
+      "gender": "男",
+      "language": "宿务语",
+      "language_code": "ceb",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-vedrina_bs",
+      "name": "Vedrina",
+      "local_name": "Vedrina",
+      "category": "小语种音色",
+      "gender": "女",
+      "language": "波斯尼亚语",
+      "language_code": "bs",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-layaung_my",
+      "name": "LaYaung",
+      "local_name": "လရောင်",
+      "category": "小语种音色",
+      "gender": "男",
+      "language": "缅甸语",
+      "language_code": "my",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-luys_hy",
+      "name": "Luys",
+      "local_name": "Լույս",
+      "category": "小语种音色",
+      "gender": "女",
+      "language": "亚美尼亚语",
+      "language_code": "hy",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-lumen_la",
+      "name": "Lumen",
+      "local_name": "Lumen",
+      "category": "小语种音色",
+      "gender": "男",
+      "language": "拉丁语",
+      "language_code": "la",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-birta_is",
+      "name": "Birta",
+      "local_name": "Birta",
+      "category": "小语种音色",
+      "gender": "男",
+      "language": "冰岛语",
+      "language_code": "is",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-zerniq_mt",
+      "name": "Zerniq",
+      "local_name": "Żerniq",
+      "category": "小语种音色",
+      "gender": "女",
+      "language": "马耳他语",
+      "language_code": "mt",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-nuru_sw",
+      "name": "Nuru",
+      "local_name": "Nuru",
+      "category": "小语种音色",
+      "gender": "女",
+      "language": "斯瓦希里语",
+      "language_code": "sw",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-arai_kk",
+      "name": "Arai",
+      "local_name": "Арай",
+      "category": "小语种音色",
+      "gender": "男",
+      "language": "哈萨克语",
+      "language_code": "kk",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-zetwal_crs",
+      "name": "Zetwal",
+      "local_name": "Zetwal",
+      "category": "小语种音色",
+      "gender": "女",
+      "language": "塞舌尔克里奥尔语",
+      "language_code": "crs",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-zoria_uk",
+      "name": "Zoria",
+      "local_name": "Зоря",
+      "category": "小语种音色",
+      "gender": "男",
+      "language": "乌克兰语",
+      "language_code": "uk",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-nagi_ja",
+      "name": "Nagi",
+      "local_name": "凪",
+      "category": "小语种音色",
+      "gender": "男",
+      "language": "日语",
+      "language_code": "ja",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-haneul_ko",
+      "name": "Haneul",
+      "local_name": "하늘",
+      "category": "小语种音色",
+      "gender": "男",
+      "language": "韩语",
+      "language_code": "ko",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-aube_fr",
+      "name": "Aube",
+      "local_name": "Aube",
+      "category": "小语种音色",
+      "gender": "女",
+      "language": "法语",
+      "language_code": "fr",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-lerche_de",
+      "name": "Lerche",
+      "local_name": "Lerche",
+      "category": "小语种音色",
+      "gender": "女",
+      "language": "德语",
+      "language_code": "de",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-veter_ru",
+      "name": "Veter",
+      "local_name": "Ветер",
+      "category": "小语种音色",
+      "gender": "男",
+      "language": "俄语",
+      "language_code": "ru",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-rugiada_it",
+      "name": "Rugiada",
+      "local_name": "Rugiada",
+      "category": "小语种音色",
+      "gender": "女",
+      "language": "意大利语",
+      "language_code": "it",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-albor_es",
+      "name": "Albor",
+      "local_name": "Albor",
+      "category": "小语种音色",
+      "gender": "男",
+      "language": "西班牙语",
+      "language_code": "es",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-farol_pt",
+      "name": "Farol",
+      "local_name": "Farol",
+      "category": "小语种音色",
+      "gender": "男",
+      "language": "葡萄牙语",
+      "language_code": "pt",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-naseem_ar",
+      "name": "Naseem",
+      "local_name": "نسيم",
+      "category": "小语种音色",
+      "gender": "男",
+      "language": "阿拉伯语",
+      "language_code": "ar",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-embun_id",
+      "name": "Embun",
+      "local_name": "Embun",
+      "category": "小语种音色",
+      "gender": "男",
+      "language": "印尼语",
+      "language_code": "id",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-may_vi",
+      "name": "May",
+      "local_name": "Mây",
+      "category": "小语种音色",
+      "gender": "男",
+      "language": "越南语",
+      "language_code": "vi",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-bayu_ms",
+      "name": "Bayu",
+      "local_name": "Bayu",
+      "category": "小语种音色",
+      "gender": "男",
+      "language": "马来语",
+      "language_code": "ms",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-sailom_th",
+      "name": "Sailom",
+      "local_name": "สายลม",
+      "category": "小语种音色",
+      "gender": "男",
+      "language": "泰语",
+      "language_code": "th",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    },
+    {
+      "voice": "qwen-audio-3.1-tts-flash-hiraya_tl",
+      "name": "Hiraya",
+      "local_name": "Hiraya",
+      "category": "小语种音色",
+      "gender": "女",
+      "language": "菲律宾语（他加禄语）",
+      "language_code": "tl",
+      "ssml": true,
+      "instruct": true,
+      "word_timestamp": true,
+      "regions": [
+        "北京",
+        "新加坡"
+      ]
+    }
+  ],
+  "emotion_control": {
+    "instruction": {
+      "field": "instruction",
+      "style": "free-style 自然语言指令（无固定情感枚举值）",
+      "scope": "全部系统音色、复刻音色、设计音色均支持",
+      "usage": "在请求 input 中增加 instruction，用自然语言说明合成语种，描述语速、情感或说话方式，控制合成语音的表现",
+      "examples": [
+        "请用荷兰话说，每个字都慢慢说",
+        "请讲上海话。"
+      ],
+      "notes": [
+        "指令中指定的语种须与待合成文本的语种一致。",
+        "与 language_hints 同用时，可用 instruction 控制语气或情感，但不要在 instruction 中重复指定语种或方言，也不要指定不同的语种或方言。"
+      ]
+    },
+    "emotion_and_rich_language_tags": {
+      "usage": "将标签直接写入待合成文本 text，无需额外参数。控制类标签设置后续文本的情感或风格，直到出现下一个控制类标签；长句被自动切分时，作用范围以切分后的文本为界。富语言类标签在当前位置插入拟声效果，不改变前后文本的情感风格。",
+      "control_tags": [
+        {
+          "tag": "[sad]",
+          "desc": "悲伤"
+        },
+        {
+          "tag": "[amazed]",
+          "desc": "惊叹"
+        },
+        {
+          "tag": "[deep and loud shouting]",
+          "desc": "深沉大声呐喊"
+        },
+        {
+          "tag": "[trembling]",
+          "desc": "颤抖"
+        },
+        {
+          "tag": "[angry]",
+          "desc": "愤怒"
+        },
+        {
+          "tag": "[excited]",
+          "desc": "兴奋"
+        },
+        {
+          "tag": "[sarcastic]",
+          "desc": "讽刺"
+        },
+        {
+          "tag": "[curious]",
+          "desc": "好奇"
+        },
+        {
+          "tag": "[like dracula]",
+          "desc": "吸血鬼语气"
+        },
+        {
+          "tag": "[bored]",
+          "desc": "无聊"
+        },
+        {
+          "tag": "[tired]",
+          "desc": "疲倦"
+        },
+        {
+          "tag": "[scornful]",
+          "desc": "轻蔑"
+        },
+        {
+          "tag": "[shouting]",
+          "desc": "大喊"
+        },
+        {
+          "tag": "[asmr]",
+          "desc": "ASMR 轻声"
+        },
+        {
+          "tag": "[panicked]",
+          "desc": "惊慌"
+        },
+        {
+          "tag": "[mischievously]",
+          "desc": "调皮"
+        },
+        {
+          "tag": "[empathetic]",
+          "desc": "共情"
+        },
+        {
+          "tag": "[whispers]",
+          "desc": "低声耳语"
+        },
+        {
+          "tag": "[reluctantly]",
+          "desc": "不情愿"
+        },
+        {
+          "tag": "[crying]",
+          "desc": "哭泣"
+        },
+        {
+          "tag": "[serious]",
+          "desc": "严肃"
+        },
+        {
+          "tag": "[very slowly]",
+          "desc": "非常缓慢"
+        },
+        {
+          "tag": "[very fast]",
+          "desc": "非常快速"
+        }
+      ],
+      "rich_language_tags": [
+        {
+          "tag": "[gasp]",
+          "desc": "倒吸气"
+        },
+        {
+          "tag": "[sighing]",
+          "desc": "叹息"
+        },
+        {
+          "tag": "[clears throat]",
+          "desc": "清嗓"
+        },
+        {
+          "tag": "[giggles]",
+          "desc": "咯咯笑"
+        },
+        {
+          "tag": "[laughing]",
+          "desc": "大笑"
+        },
+        {
+          "tag": "[cough]",
+          "desc": "咳嗽"
+        },
+        {
+          "tag": "[snorts]",
+          "desc": "哼声、嗤笑"
+        }
+      ],
+      "examples": [
+        "[excited]今天的天气真不错！[laughing]我们一起出去玩吧！",
+        "[serious]请注意安全事项。[excited]好了，现在让我们开始吧！"
+      ]
+    },
+    "numeric_params": {
+      "rate": {
+        "desc": "语速",
+        "range": [
+          0.5,
+          2.0
+        ],
+        "default": 1.0
+      },
+      "pitch": {
+        "desc": "音调",
+        "range": [
+          0.5,
+          2.0
+        ],
+        "default": 1.0
+      },
+      "volume": {
+        "desc": "音量",
+        "range": [
+          0,
+          100
+        ],
+        "default": 50
+      }
+    }
+  }
+}

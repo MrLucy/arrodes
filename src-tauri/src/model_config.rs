@@ -4,6 +4,7 @@ use std::{
     time::Duration,
 };
 
+use base64::{Engine, engine::general_purpose::STANDARD};
 use reqwest::{
     Client, RequestBuilder, Response, StatusCode, Url,
     header::{AUTHORIZATION, HeaderValue},
@@ -20,14 +21,17 @@ pub mod chat;
 
 const MODEL_CONFIGS_KEY: &str = "modelConfigs";
 
+const BAILIAN_TTS_MODEL: &str = "qwen-audio-3.1-tts-flash";
+
 #[derive(Clone, Copy, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
-enum Protocol {
+enum ModelProtocol {
     Openai,
     Anthropic,
+    Dashscope,
 }
 
-impl Protocol {
+impl ModelProtocol {
     fn total_tokens(self, usage: &Value) -> Option<i64> {
         let count = |key: &str| usage[key].as_i64().filter(|&value| value >= 0);
         match self {
@@ -37,6 +41,32 @@ impl Protocol {
                 .checked_add(count("cache_creation_input_tokens").unwrap_or(0))?
                 .checked_add(count("cache_read_input_tokens").unwrap_or(0))?
                 .checked_add(count("output_tokens")?),
+            Self::Dashscope => count("total_tokens")
+                .or_else(|| count("input_tokens")?.checked_add(count("output_tokens")?)),
+        }
+    }
+
+    fn chat_protocol(self) -> Result<Protocol, String> {
+        match self {
+            Self::Openai => Ok(Protocol::Openai),
+            Self::Anthropic => Ok(Protocol::Anthropic),
+            Self::Dashscope => Err("请选择对话模型。".into()),
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Protocol {
+    Openai,
+    Anthropic,
+}
+
+#[cfg(test)]
+impl From<Protocol> for ModelProtocol {
+    fn from(protocol: Protocol) -> Self {
+        match protocol {
+            Protocol::Openai => Self::Openai,
+            Protocol::Anthropic => Self::Anthropic,
         }
     }
 }
@@ -44,7 +74,7 @@ impl Protocol {
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ModelConfigInput {
-    protocol: Protocol,
+    protocol: ModelProtocol,
     #[serde(default)]
     kind: ModelKind,
     base_url: String,
@@ -63,7 +93,7 @@ struct StoredModel {
 #[serde(rename_all = "camelCase")]
 pub struct ModelSummary {
     id: u64,
-    protocol: Protocol,
+    protocol: ModelProtocol,
     kind: ModelKind,
     base_url: String,
     model_name: String,
@@ -84,6 +114,7 @@ enum ModelKind {
     #[default]
     Chat,
     ImageGeneration,
+    SpeechSynthesis,
 }
 
 impl ModelStore {
@@ -124,17 +155,23 @@ impl ModelConfigInput {
             );
         }
 
-        let suffix = match (self.kind, self.protocol) {
-            (ModelKind::Chat, Protocol::Openai) => "/chat/completions",
-            (ModelKind::Chat, Protocol::Anthropic) => "/messages",
-            (ModelKind::ImageGeneration, Protocol::Openai) => "/images/generations",
-            (ModelKind::ImageGeneration, Protocol::Anthropic) => {
+        let (api_path, suffix) = match (self.kind, self.protocol) {
+            (ModelKind::Chat, ModelProtocol::Openai) => ("/v1", "/chat/completions"),
+            (ModelKind::Chat, ModelProtocol::Anthropic) => ("/v1", "/messages"),
+            (ModelKind::ImageGeneration, ModelProtocol::Openai) => ("/v1", "/images/generations"),
+            (ModelKind::ImageGeneration, ModelProtocol::Anthropic) => {
                 return Err("文生图需要使用 OpenAI 兼容的图像生成接口。".into());
+            }
+            (ModelKind::SpeechSynthesis, ModelProtocol::Dashscope) => {
+                ("/api/v1", "/services/audio/tts/SpeechSynthesizer")
+            }
+            (ModelKind::SpeechSynthesis, _) | (_, ModelProtocol::Dashscope) => {
+                return Err("请选择与模型类型匹配的接口格式。".into());
             }
         };
         let path = url.path().trim_end_matches('/');
         let endpoint_path = if path.is_empty() {
-            format!("/v1{suffix}")
+            format!("{api_path}{suffix}")
         } else if path.ends_with(suffix) {
             path.to_string()
         } else {
@@ -149,8 +186,8 @@ impl ModelConfigInput {
             .as_deref()
             .map(|key| {
                 let value = match self.protocol {
-                    Protocol::Openai => format!("Bearer {key}"),
-                    Protocol::Anthropic => key.to_owned(),
+                    ModelProtocol::Openai | ModelProtocol::Dashscope => format!("Bearer {key}"),
+                    ModelProtocol::Anthropic => key.to_owned(),
                 };
                 let mut header =
                     HeaderValue::from_str(&value).map_err(|_| "API Key 含有无效字符。")?;
@@ -165,6 +202,9 @@ impl ModelConfigInput {
         self.model_name = self.model_name.trim().to_owned();
         if self.model_name.is_empty() {
             return Err("请输入服务商提供的模型名称。".into());
+        }
+        if self.kind == ModelKind::SpeechSynthesis && self.model_name != BAILIAN_TTS_MODEL {
+            return Err(format!("语音合成模型请选择 {BAILIAN_TTS_MODEL}。"));
         }
         let endpoint = self.endpoint()?;
         if let Some(key) = self.api_key.take() {
@@ -298,30 +338,22 @@ async fn check_connection(
     endpoint: Url,
     directory: PathBuf,
 ) -> Result<(), String> {
-    if config.kind == ModelKind::ImageGeneration {
-        if config.api_key.is_none() {
-            return Err("请输入阿里云百炼 API Key。".into());
-        }
-        let model = ModelClient::new(config, endpoint, Duration::from_secs(600), directory)?;
-        return model
-            .test_image_generation()
-            .await
-            .map_err(|error| format!("连接测试失败。{error}"));
+    if config.kind != ModelKind::Chat && config.api_key.is_none() {
+        return Err("请输入阿里云百炼 API Key。".into());
     }
-    let protocol = config.protocol;
-    let request = ModelClient::new(config, endpoint, Duration::from_secs(20), directory)?;
-    let reply = request
-        .complete(json!("Reply with OK."), 16)
-        .await
-        .map_err(|error| format!("连接测试失败。{error}"))?;
-    let expected = match protocol {
-        Protocol::Openai => reply["choices"][0]["message"].is_object(),
-        Protocol::Anthropic => reply["type"] == "message" && reply["content"].is_array(),
+    let kind = config.kind;
+    let timeout = match kind {
+        ModelKind::Chat => 20,
+        ModelKind::ImageGeneration => 600,
+        ModelKind::SpeechSynthesis => 60,
     };
-    if !expected {
-        return Err("服务商响应与所选接口格式不匹配。".into());
+    let model = ModelClient::new(config, endpoint, Duration::from_secs(timeout), directory)?;
+    match kind {
+        ModelKind::Chat => model.test_chat().await,
+        ModelKind::ImageGeneration => model.test_image_generation().await,
+        ModelKind::SpeechSynthesis => model.test_speech_synthesis().await,
     }
-    Ok(())
+    .map_err(|error| format!("连接测试失败。{error}"))
 }
 
 pub struct ModelClient {
@@ -375,8 +407,140 @@ impl ModelClient {
         )
     }
 
+    pub(crate) fn podcast_chat(app: &AppHandle) -> Result<Self, String> {
+        Self::load_for_podcast(
+            app,
+            ModelKind::Chat,
+            120,
+            "请先在「模型配置」中添加对话模型。",
+        )
+    }
+
+    pub(crate) fn podcast_speech(app: &AppHandle) -> Result<Self, String> {
+        let client = Self::load_for_podcast(
+            app,
+            ModelKind::SpeechSynthesis,
+            60,
+            "请先在「模型配置」中添加阿里云百炼语音合成模型。",
+        )?;
+        if client.config.api_key.is_none() {
+            return Err("请在语音合成模型配置中填写阿里云百炼 API Key。".into());
+        }
+        Ok(client)
+    }
+
+    pub(crate) fn podcast_image(app: &AppHandle) -> Result<Self, String> {
+        let config = with_store(app, |store, _| {
+            store
+                .models
+                .iter()
+                .find(|entry| {
+                    entry.config.kind == ModelKind::ImageGeneration
+                        && entry.config.api_key.is_some()
+                })
+                .map(|entry| entry.config.clone())
+                .ok_or_else(|| "请在「模型配置」中添加带 API Key 的文生图模型。".into())
+        })?;
+        let endpoint = config.endpoint()?;
+        Self::new(
+            config,
+            endpoint,
+            Duration::from_secs(600),
+            app_data_dir(app)?,
+        )
+    }
+
+    fn load_for_podcast(
+        app: &AppHandle,
+        kind: ModelKind,
+        timeout: u64,
+        missing: &str,
+    ) -> Result<Self, String> {
+        let config = with_store(app, |store, _| {
+            let mut choices = store
+                .models
+                .iter()
+                .filter(|entry| entry.config.kind == kind);
+            let first = choices.next().ok_or(missing)?;
+            let entry = if kind == ModelKind::SpeechSynthesis && first.config.api_key.is_none() {
+                choices
+                    .find(|entry| entry.config.api_key.is_some())
+                    .unwrap_or(first)
+            } else {
+                first
+            };
+            Ok(entry.config.clone())
+        })?;
+        let endpoint = config.endpoint()?;
+        Self::new(
+            config,
+            endpoint,
+            Duration::from_secs(timeout),
+            app_data_dir(app)?,
+        )
+    }
+
+    pub(crate) fn speech_region(&self) -> Option<&'static str> {
+        let host = self.endpoint.host_str()?;
+        if host == "dashscope.aliyuncs.com" || host.ends_with(".cn-beijing.maas.aliyuncs.com") {
+            Some("北京")
+        } else if host == "dashscope-intl.aliyuncs.com"
+            || host.ends_with(".ap-southeast-1.maas.aliyuncs.com")
+        {
+            Some("新加坡")
+        } else {
+            None
+        }
+    }
+
+    pub(crate) async fn podcast_text(
+        &self,
+        system: &str,
+        input: Value,
+        max_tokens: u32,
+    ) -> Result<String, String> {
+        let reply = self
+            .complete_with_system(json!(input.to_string()), max_tokens, Some(system))
+            .await?;
+        let text = match self.config.protocol.chat_protocol()? {
+            Protocol::Openai => {
+                let choice = &reply["choices"][0];
+                if matches!(
+                    choice["finish_reason"].as_str(),
+                    Some("length" | "content_filter")
+                ) {
+                    return Err("对话模型没有返回完整的播客数据。".into());
+                }
+                choice["message"]["content"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_owned()
+            }
+            Protocol::Anthropic => {
+                if matches!(
+                    reply["stop_reason"].as_str(),
+                    Some("max_tokens" | "refusal")
+                ) {
+                    return Err("对话模型没有返回完整的播客数据。".into());
+                }
+                reply["content"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter(|block| block["type"] == "text")
+                    .filter_map(|block| block["text"].as_str())
+                    .collect()
+            }
+        };
+        if text.trim().is_empty() {
+            return Err("对话模型未返回播客数据。".into());
+        }
+        Ok(text)
+    }
+
     pub async fn describe_image(&self, prompt: &str, png: &str) -> Result<String, String> {
-        let content = match self.config.protocol {
+        let protocol = self.config.protocol.chat_protocol()?;
+        let content = match protocol {
             Protocol::Openai => json!({
                 "type": "image_url",
                 "image_url": { "url": format!("data:image/png;base64,{png}") }
@@ -389,7 +553,7 @@ impl ModelClient {
         let reply = self
             .complete(json!([{ "type": "text", "text": prompt }, content]), 2048)
             .await?;
-        let text = match self.config.protocol {
+        let text = match protocol {
             Protocol::Openai => {
                 let choice = &reply["choices"][0];
                 if matches!(
@@ -427,18 +591,107 @@ impl ModelClient {
 
     fn request(&self) -> Result<RequestBuilder, String> {
         let mut request = self.client.post(self.endpoint.clone());
-        let openai = self.config.protocol == Protocol::Openai;
-        if !openai {
+        let anthropic = self.config.protocol == ModelProtocol::Anthropic;
+        if anthropic {
             request = request.header("anthropic-version", "2023-06-01");
         }
         if let Some(key) = self.config.key_header()? {
-            request = if openai {
-                request.header(AUTHORIZATION, key)
-            } else {
+            request = if anthropic {
                 request.header("x-api-key", key)
+            } else {
+                request.header(AUTHORIZATION, key)
             };
         }
         Ok(request)
+    }
+
+    async fn test_chat(&self) -> Result<(), String> {
+        let protocol = self.config.protocol.chat_protocol()?;
+        let reply = self.complete(json!("Reply with OK."), 16).await?;
+        let expected = match protocol {
+            Protocol::Openai => reply["choices"][0]["message"].is_object(),
+            Protocol::Anthropic => reply["type"] == "message" && reply["content"].is_array(),
+        };
+        if expected {
+            Ok(())
+        } else {
+            Err("服务商响应与所选接口格式不匹配。".into())
+        }
+    }
+
+    async fn test_speech_synthesis(&self) -> Result<(), String> {
+        self.speech_url("你好，语音合成连接测试。", "longanhuan_v3.1", 24_000, None)
+            .await?;
+        Ok(())
+    }
+
+    async fn speech_url(
+        &self,
+        text: &str,
+        voice: &str,
+        sample_rate: u32,
+        instruction: Option<&str>,
+    ) -> Result<Url, String> {
+        let mut input = json!({
+            "text": text,
+            "voice": voice,
+            "format": "wav",
+            "sample_rate": sample_rate,
+        });
+        if let Some(instruction) = instruction {
+            input["instruction"] = json!(instruction);
+        }
+        let response = self
+            .request()?
+            .json(&json!({
+                "model": self.config.model_name,
+                "input": input,
+            }))
+            .send()
+            .await
+            .map_err(network_error)?;
+        let reply = model_reply(response).await?;
+        let audio_url = reply["output"]["audio"]["url"]
+            .as_str()
+            .and_then(|url| Url::parse(url).ok())
+            .filter(|url| {
+                matches!(url.scheme(), "http" | "https")
+                    && url.has_host()
+                    && url.username().is_empty()
+                    && url.password().is_none()
+            })
+            .ok_or("百炼未返回有效的音频地址。")?;
+        self.record_usage(&reply["usage"]).await;
+        Ok(audio_url)
+    }
+
+    pub(crate) async fn synthesize_wav(
+        &self,
+        text: &str,
+        voice: &str,
+        sample_rate: u32,
+        instruction: &str,
+    ) -> Result<Vec<u8>, String> {
+        const MAX_AUDIO_BYTES: usize = 8 * 1024 * 1024;
+        let url = self
+            .speech_url(text, voice, sample_rate, Some(instruction))
+            .await?;
+        // The download URL is signed by the provider and takes no model credentials.
+        let mut response = self.client.get(url).send().await.map_err(network_error)?;
+        if !response.status().is_success() {
+            return Err(format!(
+                "语音片段下载失败（HTTP {}）。",
+                response.status().as_u16()
+            ));
+        }
+        let mut bytes = Vec::new();
+        while let Some(chunk) = response.chunk().await.map_err(network_error)? {
+            if chunk.len() > MAX_AUDIO_BYTES - bytes.len() {
+                return Err("语音片段文件过大。".into());
+            }
+            bytes.extend_from_slice(&chunk);
+        }
+        Ok(bytes)
     }
 
     async fn record_usage(&self, usage: &Value) {
@@ -487,8 +740,46 @@ impl ModelClient {
         model_reply(response).await
     }
 
+    pub(crate) async fn generate_png(
+        &self,
+        prompt: &str,
+        size: Option<&str>,
+    ) -> Result<(String, Vec<u8>), String> {
+        let mut body = json!({"prompt": prompt, "response_format": "b64_json"});
+        if let Some(size) = size {
+            body["size"] = json!(size);
+            // The cover prompt already specifies the layout and crop.
+            body["prompt_extend"] = json!(false);
+        }
+        let mut reply = self.request_image(body).await?;
+        let data = match reply.pointer_mut("/data/0/b64_json").map(Value::take) {
+            Some(Value::String(data)) => data,
+            _ => return Err("文生图服务未返回图片。".into()),
+        };
+        let data = match data.strip_prefix("data:image/png;base64,") {
+            Some(encoded) => encoded.to_owned(),
+            None => data,
+        };
+        let bytes = STANDARD
+            .decode(&data)
+            .map_err(|_| "文生图服务返回的图片编码无效。")?;
+        if !matches!(image::guess_format(&bytes), Ok(image::ImageFormat::Png)) {
+            return Err("文生图服务未返回 PNG 图片。".into());
+        }
+        Ok((data, bytes))
+    }
+
     async fn complete(&self, content: Value, max_tokens: u32) -> Result<Value, String> {
-        let openai = self.config.protocol == Protocol::Openai;
+        self.complete_with_system(content, max_tokens, None).await
+    }
+
+    async fn complete_with_system(
+        &self,
+        content: Value,
+        max_tokens: u32,
+        system: Option<&str>,
+    ) -> Result<Value, String> {
+        let openai = self.config.protocol.chat_protocol()? == Protocol::Openai;
         let token_field = if openai {
             "max_completion_tokens"
         } else {
@@ -498,6 +789,16 @@ impl ModelClient {
             "model": self.config.model_name,
             "messages": [{"role": "user", "content": content}],
         });
+        if let Some(system) = system {
+            if openai {
+                body["messages"]
+                    .as_array_mut()
+                    .unwrap()
+                    .insert(0, json!({"role": "system", "content": system}));
+            } else {
+                body["system"] = json!(system);
+            }
+        }
         body[token_field] = json!(max_tokens);
         let request = self.request()?;
 
@@ -575,7 +876,7 @@ mod tests {
 
     fn config(protocol: Protocol, base_url: &str, api_key: Option<&str>) -> ModelConfigInput {
         ModelConfigInput {
-            protocol,
+            protocol: protocol.into(),
             kind: ModelKind::Chat,
             base_url: base_url.into(),
             model_name: "local-model".into(),
@@ -661,50 +962,63 @@ mod tests {
 
     #[test]
     fn tests_image_generation_using_the_bailian_images_endpoint() {
+        const COVER: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jNvQAAAAASUVORK5CYII=";
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let base_url = format!(
             "http://{}/compatible-mode/v1/",
             listener.local_addr().unwrap()
         );
         let server = thread::spawn(move || {
-            let (mut connection, _) = listener.accept().unwrap();
-            connection
-                .set_read_timeout(Some(Duration::from_secs(2)))
-                .unwrap();
-            let mut reader = BufReader::new(&mut connection);
-            let mut headers = String::new();
-            loop {
-                let mut line = String::new();
-                assert!(reader.read_line(&mut line).unwrap() > 0);
-                if line == "\r\n" {
-                    break;
+            for (size, format, reply) in [
+                (
+                    "512x512",
+                    "url",
+                    json!({"data":[{"url":"https://example.com/test.png"}]}),
+                ),
+                ("1024x512", "b64_json", json!({"data":[{"b64_json":COVER}]})),
+            ] {
+                let (mut connection, _) = listener.accept().unwrap();
+                connection
+                    .set_read_timeout(Some(Duration::from_secs(2)))
+                    .unwrap();
+                let mut reader = BufReader::new(&mut connection);
+                let mut headers = String::new();
+                loop {
+                    let mut line = String::new();
+                    assert!(reader.read_line(&mut line).unwrap() > 0);
+                    if line == "\r\n" {
+                        break;
+                    }
+                    headers.push_str(&line);
                 }
-                headers.push_str(&line);
-            }
-            let headers = headers.to_ascii_lowercase();
-            assert!(headers.starts_with("post /compatible-mode/v1/images/generations http/1.1"));
-            assert!(
-                headers
+                let headers = headers.to_ascii_lowercase();
+                assert!(
+                    headers.starts_with("post /compatible-mode/v1/images/generations http/1.1")
+                );
+                assert!(
+                    headers
+                        .lines()
+                        .any(|line| line == "authorization: bearer test-key")
+                );
+                let length = headers
                     .lines()
-                    .any(|line| line == "authorization: bearer test-key")
-            );
-            let length = headers
-                .lines()
-                .find_map(|line| line.strip_prefix("content-length: "))
-                .unwrap()
-                .parse()
-                .unwrap();
-            let mut bytes = vec![0; length];
-            reader.read_exact(&mut bytes).unwrap();
-            let body: Value = serde_json::from_slice(&bytes).unwrap();
-            assert_eq!(body["model"], "qwen-image-3.0");
-            assert_eq!(body["size"], "512x512");
-            assert_eq!(body["n"], 1);
-            assert_eq!(body["response_format"], "url");
-            assert!(body["prompt"].is_string());
-            assert!(body.get("messages").is_none());
-            let reply = r#"{"data":[{"url":"https://example.com/test.png"}]}"#;
-            write!(connection, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{reply}", reply.len()).unwrap();
+                    .find_map(|line| line.strip_prefix("content-length: "))
+                    .unwrap()
+                    .parse()
+                    .unwrap();
+                let mut bytes = vec![0; length];
+                reader.read_exact(&mut bytes).unwrap();
+                let body: Value = serde_json::from_slice(&bytes).unwrap();
+                assert_eq!(body["model"], "qwen-image-3.0");
+                assert_eq!(body["size"], size);
+                assert_eq!(body["n"], 1);
+                assert_eq!(body["response_format"], format);
+                assert_eq!(body["prompt_extend"], false);
+                assert!(body["prompt"].is_string());
+                assert!(body.get("messages").is_none());
+                let reply = reply.to_string();
+                write!(connection, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{reply}", reply.len()).unwrap();
+            }
         });
 
         let mut image_config = config(Protocol::Openai, &base_url, Some("test-key"));
@@ -717,12 +1031,198 @@ mod tests {
         assert_eq!(edit.api_key.as_deref(), Some("test-key"));
 
         let storage = tempfile::tempdir().unwrap();
+        let image_client = ModelClient::new(
+            image_config.clone(),
+            endpoint.clone(),
+            Duration::from_secs(2),
+            storage.path().to_owned(),
+        )
+        .unwrap();
         tauri::async_runtime::block_on(check_connection(
             image_config,
             endpoint,
             storage.path().to_owned(),
         ))
         .unwrap();
+        let (encoded, bytes) =
+            tauri::async_runtime::block_on(image_client.generate_png("播客封面", Some("1024x512")))
+                .unwrap();
+        assert_eq!(encoded, COVER);
+        assert!(matches!(
+            image::guess_format(&bytes),
+            Ok(image::ImageFormat::Png)
+        ));
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn tests_bailian_speech_synthesis_with_the_native_http_api() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let base_url = format!("http://{}", listener.local_addr().unwrap());
+        let server = thread::spawn(move || {
+            let (mut connection, _) = listener.accept().unwrap();
+            connection
+                .set_read_timeout(Some(Duration::from_secs(2)))
+                .unwrap();
+            let mut reader = BufReader::new(&mut connection);
+            let mut request_line = String::new();
+            reader.read_line(&mut request_line).unwrap();
+            assert_eq!(
+                request_line,
+                "POST /api/v1/services/audio/tts/SpeechSynthesizer HTTP/1.1\r\n"
+            );
+            let mut headers = String::new();
+            loop {
+                let mut line = String::new();
+                assert!(reader.read_line(&mut line).unwrap() > 0);
+                if line == "\r\n" {
+                    break;
+                }
+                headers.push_str(&line);
+            }
+            let headers = headers.to_ascii_lowercase();
+            assert!(
+                headers
+                    .lines()
+                    .any(|line| line == "authorization: bearer test-key")
+            );
+            assert!(!headers.contains("x-dashscope-sse:"));
+            let length = headers
+                .lines()
+                .find_map(|line| line.strip_prefix("content-length: "))
+                .unwrap()
+                .parse()
+                .unwrap();
+            let mut bytes = vec![0; length];
+            reader.read_exact(&mut bytes).unwrap();
+            let body: Value = serde_json::from_slice(&bytes).unwrap();
+            assert_eq!(body["model"], "qwen-audio-3.1-tts-flash");
+            assert_eq!(body["input"]["voice"], "longanhuan_v3.1");
+            assert_eq!(body["input"]["format"], "wav");
+            assert!(body["input"]["text"].is_string());
+            assert!(body["input"].get("instruction").is_none());
+            let reply = r#"{"output":{"audio":{"url":"https://example.com/test.wav"}},"usage":{"input_tokens":4,"output_tokens":23}}"#;
+            write!(connection, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{reply}", reply.len()).unwrap();
+        });
+
+        let mut config: ModelConfigInput = serde_json::from_value(json!({
+            "kind": "speechSynthesis",
+            "protocol": "dashscope",
+            "baseUrl": base_url,
+            "modelName": "qwen-audio-3.1-tts-flash",
+            "apiKey": "test-key",
+        }))
+        .unwrap();
+        let endpoint = config.resolve(None).unwrap();
+        for url in [format!("{base_url}/api/v1/"), endpoint.to_string()] {
+            let mut edit = config.clone();
+            edit.base_url = url;
+            edit.api_key = None;
+            assert_eq!(edit.resolve(Some(&config)).unwrap(), endpoint);
+            assert_eq!(edit.api_key.as_deref(), Some("test-key"));
+        }
+
+        let storage = tempfile::tempdir().unwrap();
+        let directory = storage.path().to_owned();
+        tauri::async_runtime::block_on(check_connection(config, endpoint, directory.clone()))
+            .unwrap();
+        server.join().unwrap();
+        let usage = database::recent_model_tokens(&database::open(&directory).unwrap()).unwrap();
+        assert_eq!(usage.iter().map(|entry| entry.tokens).sum::<i64>(), 27);
+    }
+
+    #[test]
+    fn downloads_podcast_speech_without_forwarding_the_model_key() {
+        const INSTRUCTION: &str = "请用中文口语，用好奇的语气询问。";
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let base_url = format!("http://{}", listener.local_addr().unwrap());
+        let mut capture = Vec::from(24_000u32.to_le_bytes());
+        capture.extend_from_slice(&1_000i16.to_le_bytes());
+        let mut wav = Vec::new();
+        crate::recording_audio::RecordingAudio::from_capture(&capture)
+            .unwrap()
+            .write(&mut wav)
+            .unwrap();
+        let expected = wav.clone();
+        let url = base_url.clone();
+        let server = thread::spawn(move || {
+            let reply =
+                json!({"output": {"audio": {"url": format!("{url}/test.wav?signature=test")}}});
+            for (line, body, content_type) in [
+                (
+                    "POST /api/v1/services/audio/tts/SpeechSynthesizer HTTP/1.1",
+                    reply.to_string().into_bytes(),
+                    "application/json",
+                ),
+                ("GET /test.wav?signature=test HTTP/1.1", wav, "audio/wav"),
+            ] {
+                let (mut connection, _) = listener.accept().unwrap();
+                connection
+                    .set_read_timeout(Some(Duration::from_secs(2)))
+                    .unwrap();
+                let mut reader = BufReader::new(&mut connection);
+                let mut request_line = String::new();
+                reader.read_line(&mut request_line).unwrap();
+                assert_eq!(request_line.trim_end(), line);
+                let mut headers = String::new();
+                loop {
+                    let mut header = String::new();
+                    assert!(reader.read_line(&mut header).unwrap() > 0);
+                    if header == "\r\n" {
+                        break;
+                    }
+                    headers.push_str(&header.to_ascii_lowercase());
+                }
+                if line.starts_with("POST") {
+                    assert!(headers.contains("authorization: bearer test-key"));
+                    let length = headers
+                        .lines()
+                        .find_map(|line| line.strip_prefix("content-length: "))
+                        .unwrap()
+                        .parse()
+                        .unwrap();
+                    let mut data = vec![0; length];
+                    reader.read_exact(&mut data).unwrap();
+                    let request: Value = serde_json::from_slice(&data).unwrap();
+                    assert_eq!(
+                        request["input"],
+                        json!({
+                            "text": "播客台词", "voice": "longanlingxin_v3.1",
+                            "format": "wav", "sample_rate": 24_000,
+                            "instruction": INSTRUCTION,
+                        })
+                    );
+                } else {
+                    assert!(!headers.contains("authorization:"));
+                }
+                write!(connection, "HTTP/1.1 200 OK\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len()).unwrap();
+                connection.write_all(&body).unwrap();
+            }
+        });
+        let mut config = ModelConfigInput {
+            protocol: ModelProtocol::Dashscope,
+            kind: ModelKind::SpeechSynthesis,
+            base_url,
+            model_name: BAILIAN_TTS_MODEL.into(),
+            api_key: Some("test-key".into()),
+        };
+        let endpoint = config.resolve(None).unwrap();
+        let directory = tempfile::tempdir().unwrap();
+        let model = ModelClient::new(
+            config,
+            endpoint,
+            Duration::from_secs(2),
+            directory.path().to_owned(),
+        )
+        .unwrap();
+        let audio = tauri::async_runtime::block_on(model.synthesize_wav(
+            "播客台词",
+            "longanlingxin_v3.1",
+            24_000,
+            INSTRUCTION,
+        ))
+        .unwrap();
+        assert_eq!(audio, expected);
         server.join().unwrap();
     }
 

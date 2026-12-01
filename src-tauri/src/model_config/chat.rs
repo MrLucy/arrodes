@@ -293,7 +293,7 @@ const NOTE_IMAGE_PROMPT: &str = "\n用户要求插入已生成图片时，调用
 
 impl ModelClient {
     fn chat_body(&self, request: ChatRequest) -> Result<Value, String> {
-        let protocol = self.config.protocol;
+        let protocol = self.config.protocol.chat_protocol()?;
         let deepseek = protocol == Protocol::Openai
             && (self
                 .config
@@ -415,7 +415,7 @@ impl ModelClient {
             .and_then(|note| note.selection.as_deref())
             .is_some_and(|selection| !selection.trim().is_empty());
         let mut body = self.chat_body(request)?;
-        let protocol = self.config.protocol;
+        let protocol = self.config.protocol.chat_protocol()?;
         let mut tools = Vec::new();
         if image_model.is_some() {
             tools.push(image_tool(protocol));
@@ -618,7 +618,7 @@ impl ModelClient {
             return Err(model_http_error(status));
         };
 
-        let mut stream = ChatStream::new(self.config.protocol);
+        let mut stream = ChatStream::new(self.config.protocol.chat_protocol()?);
         let mut sse = Sse::default();
         let result: Result<(), String> = async {
             while let Some(chunk) = response.chunk().await.map_err(network_error)? {
@@ -997,7 +997,7 @@ mod tests {
             let storage = tempfile::tempdir().unwrap();
             let model = |kind, name: &str| {
                 let config = ModelConfigInput {
-                    protocol: Protocol::Openai,
+                    protocol: Protocol::Openai.into(),
                     kind,
                     base_url: base_url.clone(),
                     model_name: name.into(),
@@ -1046,7 +1046,7 @@ mod tests {
     fn whole_rewrite_recovers_from_an_incorrect_text_replacement() {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let config = ModelConfigInput {
-            protocol: Protocol::Openai,
+            protocol: Protocol::Openai.into(),
             kind: ModelKind::Chat,
             base_url: format!("http://{}", listener.local_addr().unwrap()),
             model_name: "chat".into(),
@@ -1112,7 +1112,7 @@ mod tests {
         for editor_error in [None, Some("笔记已变化。")] {
             let listener = TcpListener::bind("127.0.0.1:0").unwrap();
             let config = ModelConfigInput {
-                protocol: Protocol::Openai,
+                protocol: Protocol::Openai.into(),
                 kind: ModelKind::Chat,
                 base_url: format!("http://{}", listener.local_addr().unwrap()),
                 model_name: "chat".into(),
@@ -1313,9 +1313,9 @@ mod tests {
                 reply(&mut follow_up, "text/event-stream", final_frames);
             });
             let storage = tempfile::tempdir().unwrap();
-            let model = |protocol, kind, name: &str, key: &str| {
+            let model = |protocol: Protocol, kind, name: &str, key: &str| {
                 let config = ModelConfigInput {
-                    protocol,
+                    protocol: protocol.into(),
                     kind,
                     base_url: base_url.clone(),
                     model_name: name.into(),
@@ -1457,7 +1457,7 @@ mod tests {
                 }
             });
             let config = ModelConfigInput {
-                protocol,
+                protocol: protocol.into(),
                 kind: ModelKind::Chat,
                 base_url,
                 model_name: "claude-sonnet-4-6".into(),

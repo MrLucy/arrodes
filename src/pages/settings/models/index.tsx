@@ -47,7 +47,7 @@ export function ModelConfigPage() {
 
   return (
     <SettingsPage
-      description="管理对话、文生图和语音识别服务的接口与凭据。"
+      description="管理对话、文生图、语音合成和语音识别服务的接口与凭据。"
       title="模型配置"
     >
       {!desktop && (

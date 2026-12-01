@@ -47,6 +47,7 @@ const statusLabels: Record<SaveStatus, string> = {
 
 export function NotesPage() {
   const [panelView, setPanelView] = useState<PanelView | null>(null);
+  const podcastButtonRef = useRef<HTMLButtonElement>(null);
   const [query, setQuery] = useState("");
   const [notes, setNotes] = useState<NoteSummary[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -295,6 +296,7 @@ export function NotesPage() {
             onClick={() =>
               setPanelView((view) => (view === "podcast" ? null : "podcast"))
             }
+            ref={podcastButtonRef}
             size="icon-sm"
             title={panelView === "podcast" ? "收起播客" : "打开播客"}
             variant="outline"
@@ -410,20 +412,39 @@ export function NotesPage() {
               panelOpen ? "translate-x-0" : "translate-x-full",
             )}
           >
-            <div className="notes-panel-header">
-              <h2>{panelView ? panelTitles[panelView] : ""}</h2>
-            </div>
-
             {panelView === "ai" && (
-              <NoteAiPanel
-                editor={draft?.id === selectedId ? editor : null}
-                key={selectedId}
-                loadingNote={selectedId !== null && draft?.id !== selectedId}
-                note={draft?.id === selectedId ? draft : null}
-                onSaveEdit={saveAiEdit}
+              <>
+                <div className="notes-panel-header">
+                  <h2>{panelTitles.ai}</h2>
+                </div>
+                <NoteAiPanel
+                  editor={draft?.id === selectedId ? editor : null}
+                  key={selectedId}
+                  loadingNote={selectedId !== null && draft?.id !== selectedId}
+                  note={draft?.id === selectedId ? draft : null}
+                  onSaveEdit={saveAiEdit}
+                />
+              </>
+            )}
+            {panelView === "podcast" && (
+              <NotePodcastPanel
+                hasContent={
+                  draft?.id === selectedId && Boolean(draft.content.trim())
+                }
+                key={selectedId ?? "none"}
+                note={note?.id === selectedId ? note : null}
+                onClose={() => {
+                  setPanelView(null);
+                  podcastButtonRef.current?.focus();
+                }}
+                prepareSource={async () => {
+                  if (!draft || draft.id !== selectedId)
+                    throw new Error("当前打开的笔记已切换。");
+                  window.clearTimeout(saveTimer.current);
+                  if (dirty || pendingSave.current) await persist(draft);
+                }}
               />
             )}
-            {panelView === "podcast" && <NotePodcastPanel />}
           </div>
         </aside>
       </div>
