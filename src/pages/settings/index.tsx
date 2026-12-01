@@ -1,3 +1,5 @@
+import "./settings.css";
+
 import { Outlet } from "react-router";
 
 export function SettingsLayout() {

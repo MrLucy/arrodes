@@ -137,3 +137,18 @@
     @apply font-sans;
   }
 }
+
+.media-page-header {
+  display: flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.25rem 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.media-page-header h1 {
+  font-size: 1.125rem;
+  font-weight: 600;
+}

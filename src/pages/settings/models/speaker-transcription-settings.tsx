@@ -87,11 +87,8 @@ export function SpeakerTranscriptionSettings() {
   }
 
   return (
-    <form
-      className="model-config-card"
-      onSubmit={(event) => void submit(event)}
-    >
-      <div className="model-config-field">
+    <form className="settings-card" onSubmit={(event) => void submit(event)}>
+      <div className="settings-card-row">
         <h3 className="text-sm/5 font-medium">说话人分离 · 阿里云百炼</h3>
         <p className="text-xs/4 text-muted-foreground">
           启用后，待转写录音会上传至百炼临时存储，由 Qwen 按说话人转写。
@@ -99,7 +96,7 @@ export function SpeakerTranscriptionSettings() {
       </div>
       {config ? (
         <fieldset
-          className="model-config-field grid gap-2"
+          className="settings-card-row grid gap-2"
           disabled={saving}
           key={`${config.region}:${config.workspace}:${config.hasApiKey}`}
         >
@@ -155,7 +152,7 @@ export function SpeakerTranscriptionSettings() {
         </fieldset>
       ) : (
         <p
-          className="model-config-field text-xs/5 text-muted-foreground"
+          className="settings-card-row text-xs/5 text-muted-foreground"
           role={feedback ? "alert" : "status"}
         >
           {feedback?.text ?? "正在读取说话人分离配置…"}

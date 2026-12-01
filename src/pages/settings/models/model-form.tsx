@@ -93,7 +93,7 @@ export function ModelConfigForm({
         {model ? "编辑模型" : "添加模型"}
       </h2>
       <form
-        className="model-config-card"
+        className="settings-card"
         onChange={() => setFeedback(undefined)}
         onSubmit={save}
         ref={form}
@@ -154,7 +154,7 @@ export function ModelConfigForm({
         </fieldset>
 
         <fieldset className="min-w-0" disabled={busy}>
-          <div className="model-config-field">
+          <div className="settings-card-row">
             <div>
               <label
                 className="block text-sm/5 font-medium"
@@ -182,7 +182,7 @@ export function ModelConfigForm({
               type="url"
             />
           </div>
-          <div className="model-config-field">
+          <div className="settings-card-row">
             <div>
               <label
                 className="block text-sm/5 font-medium"
@@ -208,7 +208,7 @@ export function ModelConfigForm({
               spellCheck={false}
             />
           </div>
-          <div className="model-config-field">
+          <div className="settings-card-row">
             <div>
               <label
                 className="block text-sm/5 font-medium"

@@ -134,7 +134,10 @@ export function RecordingsPage() {
 
   return (
     <main className="recordings-page">
-      <header className="recordings-header" data-tauri-drag-region>
+      <header
+        className="media-page-header recordings-header"
+        data-tauri-drag-region
+      >
         <h1>录音</h1>
         {(library || supportsNotchPanel) && (
           <div className="recordings-header-actions">

@@ -1,12 +1,10 @@
+import { SettingsPage } from "../settings-page";
 import { GalleryStorageSettings } from "./gallery-storage";
 
 export function ConfigurationPage() {
   return (
-    <>
-      <h1 className="mb-5 text-2xl font-semibold">配置项</h1>
-      <div className="border-y border-border">
-        <GalleryStorageSettings />
-      </div>
-    </>
+    <SettingsPage description="管理画廊存储和本机配置。" title="配置项">
+      <GalleryStorageSettings />
+    </SettingsPage>
   );
 }

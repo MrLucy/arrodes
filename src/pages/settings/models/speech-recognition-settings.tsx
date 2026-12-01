@@ -78,11 +78,11 @@ export function SpeechRecognitionSettings() {
       </h2>
       {config ? (
         <form
-          className="model-config-card"
+          className="settings-card"
           onChange={() => setFeedback(undefined)}
           onSubmit={(event) => void save(event)}
         >
-          <div className="model-config-field">
+          <div className="settings-card-row">
             <p className="text-sm/5 font-medium">DeepSeek ASR</p>
             <code className="text-xs/4 wrap-anywhere text-muted-foreground">
               {config.endpoint}
@@ -91,7 +91,7 @@ export function SpeechRecognitionSettings() {
               未启用说话人分离时，录音会提交给 DeepSeek 转写。
             </p>
           </div>
-          <fieldset className="model-config-field" disabled={saving}>
+          <fieldset className="settings-card-row" disabled={saving}>
             <div>
               <label
                 className="block text-sm/5 font-medium"

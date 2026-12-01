@@ -3,8 +3,9 @@ import { ToggleGroup } from "@base-ui/react/toggle-group";
 import { Check } from "lucide-react";
 import { useState } from "react";
 
-import { FieldDescription, FieldLegend, FieldSet } from "@/components/ui/field";
 import { getTheme, setTheme, type Theme } from "@/lib/theme";
+
+import { SettingsPage } from "../settings-page";
 
 const themes = [
   { value: "light", label: "明亮" },
@@ -15,17 +16,14 @@ export function AppearancePage() {
   const [theme, setSelectedTheme] = useState(getTheme);
 
   return (
-    <>
-      <h1 className="mb-5 text-2xl font-semibold">主题设置</h1>
-      <FieldSet className="max-w-md min-w-0 border-t pt-5">
-        <FieldLegend className="sr-only">主题模式</FieldLegend>
-        <FieldDescription id="theme-description">
-          选择应用的外观主题。
-        </FieldDescription>
+    <SettingsPage description="选择应用的外观主题。" title="主题设置">
+      <section aria-labelledby="theme-mode-heading" className="space-y-2">
+        <h2 className="text-sm font-medium" id="theme-mode-heading">
+          主题模式
+        </h2>
         <ToggleGroup
-          aria-describedby="theme-description"
-          aria-label="主题模式"
-          className="grid grid-cols-2 gap-3 @md/settings:gap-5"
+          aria-labelledby="theme-mode-heading"
+          className="grid max-w-md grid-cols-2 gap-2"
           value={[theme]}
           onValueChange={([nextTheme]) => {
             if (!nextTheme) return;
@@ -35,14 +33,12 @@ export function AppearancePage() {
         >
           {themes.map(({ value, label }) => (
             <Toggle
-              className="group/theme flex min-w-0 cursor-pointer flex-col gap-2.5 rounded-xl text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+              className="settings-card group/theme flex min-w-0 cursor-pointer flex-col gap-2 p-2 text-left motion-safe:transition-colors hover:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-pressed:border-primary data-pressed:ring-1 data-pressed:ring-primary @min-[24rem]/settings:p-3"
               key={value}
               value={value}
             >
-              <span className="w-full rounded-xl border bg-card p-1 transition-colors group-hover/theme:border-ring group-data-pressed/theme:border-primary group-data-pressed/theme:ring-1 group-data-pressed/theme:ring-primary">
-                <ThemePreview theme={value} />
-              </span>
-              <span className="flex items-center gap-2 text-sm font-medium">
+              <ThemePreview theme={value} />
+              <span className="flex items-center gap-2 text-sm/5 font-medium">
                 <span
                   aria-hidden="true"
                   className="grid size-4 place-items-center rounded-full border border-input bg-muted group-data-pressed/theme:border-primary group-data-pressed/theme:bg-primary group-data-pressed/theme:text-primary-foreground"
@@ -54,8 +50,8 @@ export function AppearancePage() {
             </Toggle>
           ))}
         </ToggleGroup>
-      </FieldSet>
-    </>
+      </section>
+    </SettingsPage>
   );
 }
 
@@ -64,7 +60,7 @@ function ThemePreview({ theme }: { theme: Theme }) {
     <span
       aria-hidden="true"
       data-theme-preview={theme}
-      className="grid aspect-3/2 grid-cols-[1fr_3fr] gap-1.5 rounded-lg border bg-background p-1.5"
+      className="grid aspect-3/2 w-full grid-cols-[1fr_3fr] gap-1.5 rounded-lg border bg-background p-1.5"
     >
       <span className="flex flex-col justify-evenly rounded-sm border border-sidebar-border bg-sidebar px-[18%]">
         {Array.from({ length: 6 }, (_, index) => (

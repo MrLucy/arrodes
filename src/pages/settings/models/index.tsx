@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 
+import { SettingsPage } from "../settings-page";
 import { type ModelSummary, protocols } from "./model-config";
 import { ModelConfigForm } from "./model-form";
 import { SpeechRecognitionSettings } from "./speech-recognition-settings";
@@ -45,14 +46,10 @@ export function ModelConfigPage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
-      <header className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">模型配置</h1>
-        <p className="text-sm/5 text-muted-foreground">
-          管理大模型和语音识别服务的接口与凭据。
-        </p>
-      </header>
-
+    <SettingsPage
+      description="管理大模型和语音识别服务的接口与凭据。"
+      title="模型配置"
+    >
       {!desktop && (
         <p className="rounded-xl border bg-card px-3 py-2.5 text-sm text-muted-foreground">
           请在 Arrodes 桌面应用中管理模型配置。
@@ -155,6 +152,6 @@ export function ModelConfigPage() {
       )}
 
       {desktop && <SpeechRecognitionSettings />}
-    </div>
+    </SettingsPage>
   );
 }

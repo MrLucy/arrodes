@@ -2,6 +2,7 @@ import "./gallery.css";
 
 import { listen } from "@tauri-apps/api/event";
 import {
+  Ellipsis,
   Grid2X2,
   Images,
   LayoutPanelTop,
@@ -17,6 +18,11 @@ import { Link } from "react-router";
 
 import { Button } from "@/components/ui/button";
 import { ImageGallery } from "@/components/ui/image-gallery";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 
 import { GalleryAIButton } from "./gallery-ai-button";
 import {
@@ -55,9 +61,9 @@ import { usePhotoDrag } from "./use-photo-drag";
 const thumbnailSizes = [132, 176, 224];
 const emptyFolders: readonly GalleryFolder[] = [];
 const toolGroup =
-  "flex h-8 shrink-0 items-center rounded-lg border border-border bg-muted/25 px-px @lg/gallery:h-9";
+  "flex h-7 shrink-0 items-center rounded-lg border border-border bg-muted/25 px-px";
 const toolButton =
-  "size-7 rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground @lg/gallery:size-8 [&_svg]:stroke-[1.5]";
+  "size-6 rounded-md text-muted-foreground hover:bg-accent hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground [&_svg]:stroke-[1.5]";
 
 function photoKey(photo: GalleryPhoto) {
   return photo.uploaded ? photo.path : photo.filename;
@@ -366,6 +372,117 @@ export function GalleryPage() {
     setRequest((current) => ({ folder: current.folder }));
   }
 
+  const additionalActions = (
+    <div className="flex flex-wrap items-center justify-end gap-1.5">
+      <div className="flex shrink-0 items-center gap-1.5">
+        <div aria-label="缩略图大小" className={toolGroup} role="group">
+          <Button
+            aria-label="缩小缩略图"
+            className={toolButton}
+            disabled={thumbnailIndex === 0}
+            onClick={() => setThumbnailIndex(thumbnailIndex - 1)}
+            size="icon-sm"
+            title="缩小缩略图"
+            variant="ghost"
+          >
+            <Minus aria-hidden="true" />
+          </Button>
+          <Button
+            aria-label="放大缩略图"
+            className={toolButton}
+            disabled={thumbnailIndex === thumbnailSizes.length - 1}
+            onClick={() => setThumbnailIndex(thumbnailIndex + 1)}
+            size="icon-sm"
+            title="放大缩略图"
+            variant="ghost"
+          >
+            <Plus aria-hidden="true" />
+          </Button>
+        </div>
+
+        <div aria-label="图片布局" className={toolGroup} role="group">
+          <Button
+            aria-label="拼贴视图"
+            aria-pressed={layout === "justified"}
+            className={toolButton}
+            onClick={() => setLayout("justified")}
+            size="icon-sm"
+            title="拼贴视图"
+            variant="ghost"
+          >
+            <LayoutPanelTop aria-hidden="true" />
+          </Button>
+          <Button
+            aria-label="网格视图"
+            aria-pressed={layout === "grid"}
+            className={toolButton}
+            onClick={() => setLayout("grid")}
+            size="icon-sm"
+            title="网格视图"
+            variant="ghost"
+          >
+            <Grid2X2 aria-hidden="true" />
+          </Button>
+        </div>
+      </div>
+      <div className="flex shrink-0 items-center gap-0.5">
+        {!isBrowserGallery && (
+          <Button
+            aria-label="刷新画廊"
+            className={toolButton}
+            disabled={loading}
+            onClick={() => requestGallery(selectedFolder)}
+            size="icon-sm"
+            title="刷新画廊"
+            variant="ghost"
+          >
+            <RefreshCw aria-hidden="true" />
+          </Button>
+        )}
+        {!isBrowserGallery && (
+          <Button
+            aria-label="选择要分析的图片"
+            aria-pressed={Boolean(analysisSelection)}
+            className={toolButton}
+            disabled={Boolean(
+              loading ||
+              loadError ||
+              moving ||
+              analysis ||
+              !availablePhotos.length,
+            )}
+            onClick={() => {
+              drag.cancel();
+              setAnalysisSelection((current) => (current ? null : new Set()));
+            }}
+            size="icon-sm"
+            title="选择要分析的图片"
+            variant="ghost"
+          >
+            <SquareCheckBig aria-hidden="true" />
+          </Button>
+        )}
+        {!analysisSelection && (
+          <GalleryAIButton
+            analyzing={Boolean(analysis)}
+            className={toolButton}
+            desktop={!isBrowserGallery}
+            disabled={Boolean(
+              loading || loadError || moving || !analysisPhotos.length,
+            )}
+            onAnalyze={(modelId) => void analyzeFolder(modelId)}
+            onError={setAnalysisError}
+          />
+        )}
+        <NewFolderDialog
+          className="min-w-7 px-1.5 @min-[45rem]/gallery:px-2.5 [&_svg]:stroke-[1.5]"
+          disabled={isBrowserGallery}
+          onCreated={requestGallery}
+        />
+      </div>
+    </div>
+  );
+
   return (
     <main
       aria-labelledby="gallery-title"
@@ -373,18 +490,18 @@ export function GalleryPage() {
       onClickCapture={drag.suppressPreview}
     >
       <div className="flex min-h-0 flex-1 flex-col" inert={previewOpen}>
-        <header className="gallery-inset flex shrink-0 flex-col gap-2 pt-4 pb-2 @min-[40rem]/gallery:flex-row @min-[40rem]/gallery:items-center @min-[40rem]/gallery:gap-4 @min-[40rem]/gallery:pt-6">
-          <div className="flex min-w-0 flex-1 items-center gap-2 @lg/gallery:gap-3 @min-[40rem]/gallery:gap-4">
-            <h1
-              ref={galleryTitle}
-              className="shrink-0 text-2xl/8 font-medium whitespace-nowrap @lg/gallery:text-[28px]/9"
-              id="gallery-title"
-              tabIndex={-1}
-            >
-              画廊
-            </h1>
+        <header className="media-page-header shrink-0" data-tauri-drag-region>
+          <h1
+            ref={galleryTitle}
+            className="shrink-0 whitespace-nowrap"
+            id="gallery-title"
+            tabIndex={-1}
+          >
+            画廊
+          </h1>
 
-            <div className="flex h-8 min-w-0 flex-1 items-center gap-1 rounded-lg border border-border bg-muted/25 px-2 text-muted-foreground focus-within:border-ring @lg/gallery:h-9 @lg/gallery:gap-2 @lg/gallery:pr-1 @lg/gallery:pl-3 @min-[40rem]/gallery:max-w-80">
+          <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5">
+            <div className="flex h-7 w-36 min-w-0 items-center gap-1 rounded-lg border border-border bg-muted/25 pr-1 pl-2 text-muted-foreground focus-within:border-ring">
               <Search
                 aria-hidden="true"
                 className="size-4 shrink-0 stroke-[1.5]"
@@ -392,7 +509,7 @@ export function GalleryPage() {
               <input
                 ref={searchInput}
                 aria-label="搜索标题、文件名或标签"
-                className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
+                className="gallery-search min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="搜索"
                 type="search"
@@ -401,12 +518,12 @@ export function GalleryPage() {
               {query && (
                 <Button
                   aria-label="清除搜索"
-                  className="size-6 rounded-md text-muted-foreground transition-colors @lg/gallery:size-7 [&_svg]:stroke-[1.5]"
+                  className="rounded-md text-muted-foreground [&_svg]:stroke-[1.5]"
                   onClick={() => {
                     setQuery("");
                     searchInput.current?.focus();
                   }}
-                  size="icon-sm"
+                  size="icon-xs"
                   title="清除搜索"
                   variant="ghost"
                 >
@@ -428,116 +545,31 @@ export function GalleryPage() {
                 value={sort}
               />
             </div>
-          </div>
-
-          <div className="flex shrink-0 items-center justify-between gap-2 @min-[40rem]/gallery:gap-3">
-            <div className="flex shrink-0 items-center gap-1 @lg/gallery:gap-2">
-              <div aria-label="缩略图大小" className={toolGroup} role="group">
-                <Button
-                  aria-label="缩小缩略图"
-                  className={toolButton}
-                  disabled={thumbnailIndex === 0}
-                  onClick={() => setThumbnailIndex(thumbnailIndex - 1)}
-                  size="icon-sm"
-                  title="缩小缩略图"
-                  variant="ghost"
-                >
-                  <Minus aria-hidden="true" />
-                </Button>
-                <Button
-                  aria-label="放大缩略图"
-                  className={toolButton}
-                  disabled={thumbnailIndex === thumbnailSizes.length - 1}
-                  onClick={() => setThumbnailIndex(thumbnailIndex + 1)}
-                  size="icon-sm"
-                  title="放大缩略图"
-                  variant="ghost"
-                >
-                  <Plus aria-hidden="true" />
-                </Button>
-              </div>
-
-              <div aria-label="图片布局" className={toolGroup} role="group">
-                <Button
-                  aria-label="拼贴视图"
-                  aria-pressed={layout === "justified"}
-                  className={toolButton}
-                  onClick={() => setLayout("justified")}
-                  size="icon-sm"
-                  title="拼贴视图"
-                  variant="ghost"
-                >
-                  <LayoutPanelTop aria-hidden="true" />
-                </Button>
-                <Button
-                  aria-label="网格视图"
-                  aria-pressed={layout === "grid"}
-                  className={toolButton}
-                  onClick={() => setLayout("grid")}
-                  size="icon-sm"
-                  title="网格视图"
-                  variant="ghost"
-                >
-                  <Grid2X2 aria-hidden="true" />
-                </Button>
-              </div>
+            <div className="hidden shrink-0 @min-[29rem]/gallery:flex">
+              {additionalActions}
             </div>
-            <div className="flex shrink-0 items-center gap-1">
-              {!isBrowserGallery && (
-                <Button
-                  aria-label="刷新画廊"
-                  className={toolButton}
-                  disabled={loading}
-                  onClick={() => requestGallery(selectedFolder)}
-                  size="icon-sm"
-                  title="刷新画廊"
-                  variant="ghost"
+            <div className="flex shrink-0 @min-[29rem]/gallery:hidden">
+              <Popover>
+                <PopoverTrigger
+                  aria-label="更多画廊操作"
+                  render={
+                    <Button
+                      size="icon-sm"
+                      title="更多画廊操作"
+                      variant="outline"
+                    />
+                  }
                 >
-                  <RefreshCw aria-hidden="true" />
-                </Button>
-              )}
-              {!isBrowserGallery && (
-                <Button
-                  aria-label="选择要分析的图片"
-                  aria-pressed={Boolean(analysisSelection)}
-                  className={toolButton}
-                  disabled={Boolean(
-                    loading ||
-                    loadError ||
-                    moving ||
-                    analysis ||
-                    !availablePhotos.length,
-                  )}
-                  onClick={() => {
-                    drag.cancel();
-                    setAnalysisSelection((current) =>
-                      current ? null : new Set(),
-                    );
-                  }}
-                  size="icon-sm"
-                  title="选择要分析的图片"
-                  variant="ghost"
+                  <Ellipsis aria-hidden="true" />
+                </PopoverTrigger>
+                <PopoverContent
+                  align="end"
+                  aria-label="更多画廊操作"
+                  className="w-max max-w-(--available-width) gap-0 p-1.5"
                 >
-                  <SquareCheckBig aria-hidden="true" />
-                </Button>
-              )}
-              {!analysisSelection && (
-                <GalleryAIButton
-                  analyzing={Boolean(analysis)}
-                  className={toolButton}
-                  desktop={!isBrowserGallery}
-                  disabled={Boolean(
-                    loading || loadError || moving || !analysisPhotos.length,
-                  )}
-                  onAnalyze={(modelId) => void analyzeFolder(modelId)}
-                  onError={setAnalysisError}
-                />
-              )}
-              <NewFolderDialog
-                className="h-8 min-w-8 gap-2 rounded-lg border-border bg-accent px-1 text-foreground transition-colors hover:bg-muted @lg/gallery:h-9 @lg/gallery:min-w-9 @min-[45rem]/gallery:px-3 [&_svg]:stroke-[1.5]"
-                disabled={isBrowserGallery}
-                onCreated={requestGallery}
-              />
+                  {additionalActions}
+                </PopoverContent>
+              </Popover>
             </div>
           </div>
         </header>

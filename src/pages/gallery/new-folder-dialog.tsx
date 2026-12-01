@@ -60,7 +60,7 @@ export function NewFolderDialog({
         <Dialog.Trigger
           aria-label="新建文件夹"
           disabled={disabled}
-          render={<Button className={className} variant="ghost" />}
+          render={<Button className={className} size="sm" variant="outline" />}
         >
           <FolderPlus aria-hidden="true" />
           <span className="hidden @min-[45rem]/gallery:inline">新建文件夹</span>

@@ -1,18 +1,9 @@
-.model-config-card {
-  --model-card-inline-padding: 14px;
-
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: calc(var(--radius) * 1.4);
-}
-
 .model-config-protocols,
-.model-config-field,
 .model-config-actions {
   display: grid;
   gap: 8px;
   min-width: 0;
-  padding: 12px var(--model-card-inline-padding);
+  padding: 12px var(--settings-card-inline-padding);
 }
 
 .model-config-options {
@@ -62,28 +53,12 @@
   border-color: transparent;
 }
 
-.model-config-field {
-  align-items: center;
-  column-gap: 16px;
-}
-
-.model-config-card > * + *,
-.model-config-field + .model-config-field {
+form.settings-card > * + * {
   border-block-start: 1px solid var(--border);
-}
-
-.model-config-field label + p {
-  margin-block-start: 2px;
 }
 
 @container settings (min-width: 24rem) {
   .model-config-options {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@container settings (min-width: 32rem) {
-  .model-config-field {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   }
 }

@@ -2,7 +2,7 @@
   padding-inline: 12px;
 }
 
-.gallery-inset input[type="search"]::-webkit-search-cancel-button {
+.gallery-search::-webkit-search-cancel-button {
   appearance: none;
 }
 

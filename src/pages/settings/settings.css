@@ -1,0 +1,31 @@
+@layer components {
+  .settings-card {
+    --settings-card-inline-padding: 14px;
+
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) * 1.4);
+  }
+}
+
+.settings-card-row {
+  display: grid;
+  min-width: 0;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 12px var(--settings-card-inline-padding);
+}
+
+.settings-card-row + .settings-card-row {
+  border-block-start: 1px solid var(--border);
+}
+
+.settings-card-row label + p {
+  margin-block-start: 2px;
+}
+
+@container settings (min-width: 32rem) {
+  .settings-card-row {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+}

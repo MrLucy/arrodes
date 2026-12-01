@@ -15,9 +15,7 @@ type StorageAction =
   | "reset_gallery_directory"
   | "open_gallery_directory";
 
-const rowLayout =
-  "grid items-center gap-x-8 gap-y-3 py-4 @lg/settings:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]";
-const rowDescription = "mt-1 text-sm/5 text-muted-foreground";
+const rowDescription = "mt-0.5 text-xs/4 text-muted-foreground";
 const pathStyle = "min-w-0 font-mono text-xs/5 wrap-anywhere select-text";
 
 function pathName(path: string) {
@@ -84,99 +82,104 @@ export function GalleryStorageSettings() {
   const busy = loading || pending !== undefined;
 
   return (
-    <section aria-labelledby="gallery-storage-heading">
-      <div className={rowLayout}>
-        <div>
-          <h2 className="text-sm/5 font-medium" id="gallery-storage-heading">
-            画廊存储目录
-          </h2>
-          <p className={rowDescription} id="gallery-directory-help">
-            选择 <code>image-gallery</code>{" "}
-            或其上级文件夹。刘海上传的图片会保存在应用数据目录下的{" "}
-            <code>image-gallery</code>。
-          </p>
-        </div>
-        <div className="min-w-0 space-y-2 @lg/settings:text-right">
-          {storage ? (
-            <div className="space-y-1">
-              <p className="text-xs/4 text-muted-foreground">
-                当前目录{isDefault ? " · 默认" : " · 自定义"}
-              </p>
-              <p className={pathStyle}>{pathName(storage.directory)}</p>
-            </div>
-          ) : (
-            <p className="text-sm/5 text-muted-foreground">
-              {loading
-                ? "正在读取目录…"
-                : desktop
-                  ? "当前目录不可用"
-                  : "请在桌面应用中管理存储目录"}
+    <section aria-labelledby="gallery-storage-heading" className="space-y-2">
+      <h2 className="text-sm font-medium" id="gallery-storage-heading">
+        画廊存储
+      </h2>
+      <div className="settings-card">
+        <div className="settings-card-row">
+          <div>
+            <p className="text-sm/5 font-medium">存储目录</p>
+            <p className={rowDescription} id="gallery-directory-help">
+              选择 <code>image-gallery</code>{" "}
+              或其上级文件夹。刘海上传的图片会保存在应用数据目录下的{" "}
+              <code>image-gallery</code>。
             </p>
-          )}
-          <div className="flex flex-wrap items-center gap-x-1 gap-y-1 @lg/settings:justify-end">
-            <Button
-              className="px-2 transition-colors"
-              disabled={!storage || busy}
-              onClick={() => void run("open_gallery_directory")}
-              size="sm"
-              variant="ghost"
-            >
-              打开目录
-            </Button>
-            <Button
-              className="px-2 transition-colors"
-              disabled={
-                !desktop || busy || (storage !== undefined && isDefault)
-              }
-              onClick={() => void run("reset_gallery_directory")}
-              size="sm"
-              variant="ghost"
-            >
-              {pending === "reset_gallery_directory" ? "正在恢复…" : "恢复默认"}
-            </Button>
-            <Button
-              aria-describedby="gallery-directory-help"
-              className="bg-transparent px-2 transition-colors dark:bg-transparent"
-              disabled={!desktop || busy}
-              onClick={() => void run("choose_gallery_directory")}
-              size="sm"
-              variant="outline"
-            >
-              {pending === "choose_gallery_directory"
-                ? "正在选择…"
-                : "更改目录"}
-            </Button>
           </div>
-          {error && (
-            <p
-              className="text-sm/5 wrap-anywhere text-destructive"
-              role="alert"
-            >
-              {error}
-            </p>
-          )}
-          {notice && (
-            <p className="text-sm/5" role="status">
-              {notice}
-            </p>
-          )}
+          <div className="min-w-0 space-y-2 @min-[32rem]/settings:text-right">
+            {storage ? (
+              <div className="space-y-1">
+                <p className="text-xs/4 text-muted-foreground">
+                  当前目录{isDefault ? " · 默认" : " · 自定义"}
+                </p>
+                <p className={pathStyle}>{pathName(storage.directory)}</p>
+              </div>
+            ) : (
+              <p className="text-sm/5 text-muted-foreground">
+                {loading
+                  ? "正在读取目录…"
+                  : desktop
+                    ? "当前目录不可用"
+                    : "请在桌面应用中管理存储目录"}
+              </p>
+            )}
+            <div className="flex flex-wrap items-center gap-x-1 gap-y-1 @min-[32rem]/settings:justify-end">
+              <Button
+                className="px-2 transition-colors"
+                disabled={!storage || busy}
+                onClick={() => void run("open_gallery_directory")}
+                size="sm"
+                variant="ghost"
+              >
+                打开目录
+              </Button>
+              <Button
+                className="px-2 transition-colors"
+                disabled={
+                  !desktop || busy || (storage !== undefined && isDefault)
+                }
+                onClick={() => void run("reset_gallery_directory")}
+                size="sm"
+                variant="ghost"
+              >
+                {pending === "reset_gallery_directory"
+                  ? "正在恢复…"
+                  : "恢复默认"}
+              </Button>
+              <Button
+                aria-describedby="gallery-directory-help"
+                className="bg-transparent px-2 transition-colors dark:bg-transparent"
+                disabled={!desktop || busy}
+                onClick={() => void run("choose_gallery_directory")}
+                size="sm"
+                variant="outline"
+              >
+                {pending === "choose_gallery_directory"
+                  ? "正在选择…"
+                  : "更改目录"}
+              </Button>
+            </div>
+            {error && (
+              <p
+                className="text-sm/5 wrap-anywhere text-destructive"
+                role="alert"
+              >
+                {error}
+              </p>
+            )}
+            {notice && (
+              <p className="text-sm/5" role="status">
+                {notice}
+              </p>
+            )}
+          </div>
         </div>
-      </div>
 
-      {storage && (
-        <dl className="divide-y divide-border border-t border-border">
-          <StoragePath
-            description="Arrodes 存放本机数据的位置"
-            label="应用数据目录"
-            path={storage.appDataDir}
-          />
-          <StoragePath
-            description="记录当前画廊存储目录"
-            label="配置文件"
-            path={storage.configFile}
-          />
-        </dl>
-      )}
+        {storage && (
+          <dl className="border-t border-border">
+            <StoragePath
+              description="Arrodes 存放本机数据的位置"
+              label="应用数据目录"
+              path={storage.appDataDir}
+            />
+            <StoragePath
+              description="记录当前画廊存储目录"
+              label="配置文件"
+              path={storage.configFile}
+            />
+          </dl>
+        )}
+      </div>
     </section>
   );
 }
@@ -191,13 +194,13 @@ function StoragePath({
   path: string;
 }) {
   return (
-    <div className={rowLayout}>
+    <div className="settings-card-row">
       <dt>
         <span className="block text-sm/5 font-medium">{label}</span>
         <span className={`block ${rowDescription}`}>{description}</span>
       </dt>
       <dd
-        className={`${pathStyle} text-muted-foreground @lg/settings:text-right`}
+        className={`${pathStyle} text-muted-foreground @min-[32rem]/settings:text-right`}
       >
         {pathName(path)}
       </dd>
