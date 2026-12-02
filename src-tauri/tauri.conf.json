@@ -16,8 +16,8 @@
         "title": "Arrodes",
         "width": 960,
         "height": 640,
-        "minWidth": 400,
-        "minHeight": 320,
+        "minWidth": 800,
+        "minHeight": 600,
         "decorations": true,
         "dragDropEnabled": false,
         "shadow": true,
@@ -46,7 +46,9 @@
   "bundle": {
     "active": true,
     "targets": "all",
-    "resources": ["fonts/OFL.txt"],
+    "resources": [
+      "fonts/OFL.txt"
+    ],
     "macOS": {
       "entitlements": "Entitlements.plist"
     },
