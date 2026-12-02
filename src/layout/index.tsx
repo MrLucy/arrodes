@@ -1,33 +1,34 @@
-import { Outlet, useMatch } from "react-router";
+import { useLayoutEffect, useRef } from "react";
+import { Outlet, useLocation, useMatch } from "react-router";
 
-import { cn } from "@/lib/utils";
 import { HomePage } from "@/pages/home";
 
 import AppSidebar from "./sidebar";
 
 export function AppLayout() {
+  const { pathname } = useLocation();
   const showWorkspace = useMatch("/") !== null;
   const inSettings = useMatch("/settings/*") !== null;
+  const pageScroll = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    pageScroll.current?.scrollTo(0, 0);
+  }, [pathname]);
 
   return (
-    <div
-      className={cn(
-        "flex w-full items-stretch justify-between",
-        inSettings ? "h-dvh overflow-clip" : "min-h-dvh",
-      )}
-    >
+    <div className="flex h-dvh w-full overflow-clip">
       <AppSidebar inSettings={inSettings} />
-      <div
-        className={cn(
-          "min-w-0 flex-1",
-          inSettings && "relative overflow-y-auto overscroll-y-contain",
-        )}
-      >
-        {/* Keep staged files and their previews available while settings are open. */}
-        <div hidden={!showWorkspace}>
-          <HomePage />
+      <div className="min-w-0 flex-1 bg-sidebar p-2">
+        <div
+          ref={pageScroll}
+          className="size-full overflow-y-auto overscroll-y-contain rounded-lg bg-background p-0.5"
+        >
+          {/* Keep staged files and their previews available across navigation. */}
+          <div hidden={!showWorkspace}>
+            <HomePage />
+          </div>
+          <Outlet />
         </div>
-        <Outlet />
       </div>
     </div>
   );

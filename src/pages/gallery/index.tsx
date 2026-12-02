@@ -486,7 +486,7 @@ export function GalleryPage() {
   return (
     <main
       aria-labelledby="gallery-title"
-      className="@container/gallery relative flex h-dvh min-w-0 flex-col bg-background"
+      className="@container/gallery relative flex h-full min-w-0 flex-col bg-background"
       onClickCapture={drag.suppressPreview}
     >
       <div className="flex min-h-0 flex-1 flex-col" inert={previewOpen}>

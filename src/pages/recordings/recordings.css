@@ -1,6 +1,6 @@
 .recordings-page {
   display: flex;
-  min-height: 100dvh;
+  min-height: 100%;
   flex-direction: column;
   background: var(--background);
 }

@@ -18,6 +18,7 @@ export const router = createHashRouter([
     path: "/",
     Component: AppLayout,
     children: [
+      { index: true, element: null },
       { path: "gallery", Component: GalleryPage },
       { path: "notes", Component: NotesPage },
       { path: "recordings", Component: RecordingsPage },

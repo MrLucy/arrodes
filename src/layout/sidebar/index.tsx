@@ -71,7 +71,7 @@ const AppSidebar = ({ inSettings }: { inSettings: boolean }) => {
     <aside
       aria-label={inSettings ? "Arrodes 设置" : "Arrodes 工作台"}
       data-tauri-drag-region
-      className="flex w-36 shrink-0 flex-col border-r border-sidebar-border bg-sidebar pb-3 text-sidebar-foreground sm:w-48"
+      className="flex w-36 shrink-0 flex-col  bg-sidebar pb-3 text-sidebar-foreground sm:w-48"
     >
       <div
         data-tauri-drag-region
