@@ -207,9 +207,6 @@
   background: currentcolor;
   content: "";
   opacity: 0.65;
-  transition:
-    width 130ms ease,
-    opacity 130ms ease;
 }
 
 .notes-outline-marker[data-level="H1"]::before {
@@ -220,12 +217,11 @@
   width: 0.5625rem;
 }
 
-.notes-outline-marker[aria-current],
-.notes-outline-marker[data-preview] {
+.notes-outline-marker[aria-current] {
   color: var(--foreground);
 }
 
-.notes-outline-marker:is([aria-current], [data-preview])::before {
+.notes-outline-marker[aria-current]::before {
   width: 1.125rem;
   opacity: 1;
 }
@@ -541,7 +537,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .notes-outline-marker::before,
   .notes-panel,
   .notes-panel-inner {
     transition: none;

@@ -144,6 +144,7 @@ export function NoteOutline({
     scroll.scrollTop += offset - headingInset;
     // Several headings can share the same scroll position near the end.
     jump.current = { element, scrollTop: scroll.scrollTop };
+    setPreview(null);
     setActive(element);
   }
 
@@ -182,7 +183,6 @@ export function NoteOutline({
                 aria-label={title}
                 className="notes-outline-marker"
                 data-level={element.tagName}
-                data-preview={element === previewHeading?.element || undefined}
                 onBlur={() => setPreview(null)}
                 onClick={() => goToHeading(element)}
                 onFocus={(event) => showPreview(event.currentTarget, element)}
