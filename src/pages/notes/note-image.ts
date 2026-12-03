@@ -5,6 +5,7 @@ import type { EditorEvents } from "@tiptap/react";
 import { noteImageSrc, saveNoteImage } from "./notes-api";
 
 type Options = {
+  noteId: number;
   imageDirectory?: string;
   onError: (message: string) => void;
 };
@@ -20,7 +21,7 @@ declare module "@tiptap/core" {
   }
 }
 
-export function noteImage({ imageDirectory, onError }: Options) {
+export function noteImage({ noteId, imageDirectory, onError }: Options) {
   return Image.extend<ImageOptions, NoteImageStorage>({
     addStorage() {
       let title = "";
@@ -83,7 +84,7 @@ export function noteImage({ imageDirectory, onError }: Options) {
               };
               editor.on("transaction", mapSelection);
               const saved = Promise.allSettled(
-                images.map((file) => saveNoteImage(title, file)),
+                images.map((file) => saveNoteImage(noteId, title, file)),
               );
 
               pending = pending.then(async () => {

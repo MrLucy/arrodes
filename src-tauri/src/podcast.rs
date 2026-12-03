@@ -331,11 +331,15 @@ async fn run_queue(app: &AppHandle, recover: bool) -> Result<(), String> {
 }
 
 fn set_stage(db: &Connection, app: &AppHandle, job: &Job, stage: &str) -> Result<(), String> {
-    db.execute(
-        "UPDATE podcast_jobs SET stage = ?2 WHERE id = ?1",
-        params![job.id, stage],
-    )
-    .map_err(db_error)?;
+    let updated = db
+        .execute(
+            "UPDATE podcast_jobs SET stage = ?2 WHERE id = ?1 AND status = 'running'",
+            params![job.id, stage],
+        )
+        .map_err(db_error)?;
+    if updated == 0 {
+        return Err("播客任务已不存在。".into());
+    }
     notify(app, job.note_id);
     Ok(())
 }
@@ -354,6 +358,37 @@ fn cache_path(voice_dir: &Path, job_id: i64) -> PathBuf {
 
 fn output_path(voice_dir: &Path, job_id: i64) -> PathBuf {
     voice_dir.join(format!("podcast-{job_id}.wav"))
+}
+
+pub(crate) fn artifact_paths(voice_dir: &Path, job_id: i64) -> [PathBuf; 3] {
+    [
+        cache_path(voice_dir, job_id),
+        output_path(voice_dir, job_id),
+        cover::path(voice_dir, job_id),
+    ]
+}
+
+fn write_job_artifact<T>(
+    db: &mut Connection,
+    id: i64,
+    write: impl FnOnce() -> Result<T, String>,
+) -> Result<T, String> {
+    let tx = db
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .map_err(db_error)?;
+    let running: bool = tx
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM podcast_jobs WHERE id = ?1 AND status = 'running')",
+            [id],
+            |row| row.get(0),
+        )
+        .map_err(db_error)?;
+    if !running {
+        return Err("播客任务已不存在。".into());
+    }
+    let result = write()?;
+    tx.commit().map_err(db_error)?;
+    Ok(result)
 }
 
 async fn generate_episode(app: &AppHandle, directory: &Path, job: &Job) -> Result<(), String> {
@@ -429,7 +464,9 @@ async fn generate_episode(app: &AppHandle, directory: &Path, job: &Job) -> Resul
     }
 
     let cache = cache_path(&voice_dir, job.id);
-    fs::create_dir_all(&cache).map_err(|error| format!("无法创建播客目录。{error}"))?;
+    write_job_artifact(&mut db, job.id, || {
+        fs::create_dir_all(&cache).map_err(|error| format!("无法创建播客目录。{error}"))
+    })?;
     let total: usize = scripts.iter().map(|script| script.turns.len()).sum();
     db.execute(
         "UPDATE podcast_jobs SET stage = 'synthesizing', total_segments = ?2 WHERE id = ?1",
@@ -471,7 +508,9 @@ async fn generate_episode(app: &AppHandle, directory: &Path, job: &Job) -> Resul
                     .unwrap()
                     .synthesize_wav(turn.text.trim(), voice, audio::SAMPLE_RATE, &instruction)
                     .await
-                    .and_then(|wav| audio::save_segment(&path, &wav));
+                    .and_then(|wav| {
+                        write_job_artifact(&mut db, job.id, || audio::save_segment(&path, &wav))
+                    });
                 audio_result.map_err(|error| format!("第 {segment_index} 段合成失败。{error}"))?;
             }
             let chapter = (turn_index == 0).then(|| plan.chapters[chapter_index].title.clone());
@@ -488,6 +527,8 @@ async fn generate_episode(app: &AppHandle, directory: &Path, job: &Job) -> Resul
     set_stage(&db, app, job, "mixing")?;
     let output = output_path(&voice_dir, job.id);
     let mixing_output = output.clone();
+    let data_dir = directory.to_owned();
+    let job_id = job.id;
     let ((duration_ms, chapters, waveform), start_times) = spawn_blocking(move || {
         let mut mix = audio::Mix::new();
         let mut start_times = Vec::with_capacity(segments.len());
@@ -496,7 +537,10 @@ async fn generate_episode(app: &AppHandle, directory: &Path, job: &Job) -> Resul
                 audio::cached_samples(&path)?.ok_or("语音片段已损坏或丢失，请重试生成。")?;
             start_times.push(mix.append(&samples, pause, chapter.as_deref())?);
         }
-        Ok::<_, String>((mix.finish(&mixing_output)?, start_times))
+        let finished = write_job_artifact(&mut database::open(&data_dir)?, job_id, || {
+            mix.finish(&mixing_output)
+        })?;
+        Ok::<_, String>((finished, start_times))
     })
     .await
     .map_err(|error| error.to_string())??;
@@ -545,8 +589,9 @@ async fn generate_episode(app: &AppHandle, directory: &Path, job: &Job) -> Resul
     let discarded = publish(&mut db, job, &output, &transcript, &episode)?;
     clean_cache(&cache);
     for id in discarded {
-        clean_cache(&cache_path(&voice_dir, id));
-        for artifact in [output_path(&voice_dir, id), cover::path(&voice_dir, id)] {
+        let [cache, output, cover] = artifact_paths(&voice_dir, id);
+        clean_cache(&cache);
+        for artifact in [output, cover] {
             if let Err(error) = fs::remove_file(artifact)
                 && error.kind() != io::ErrorKind::NotFound
             {

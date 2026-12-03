@@ -16,9 +16,11 @@ use self::tools::{
 use super::{
     ModelClient, ModelKind, Protocol, app_data_dir, model_http_error, network_error, with_store,
 };
+use crate::database::UsageScene;
 
 mod note_edit;
 mod tools;
+pub(crate) mod workspace;
 
 #[derive(Default)]
 pub struct NoteChatRequests(Mutex<HashMap<String, ActiveNoteChat>>);
@@ -146,6 +148,15 @@ pub enum ChatEvent {
     Answer {
         text: String,
     },
+    WorkspaceToolStarted {
+        call_id: String,
+        name: String,
+    },
+    WorkspaceToolFinished {
+        call_id: String,
+        sources: Vec<workspace::WorkspaceSource>,
+        error: Option<String>,
+    },
     GeneratingImage,
     Image {
         image_id: String,
@@ -173,7 +184,7 @@ fn require_main(window: &WebviewWindow) -> Result<(), String> {
     if window.label() == "main" {
         Ok(())
     } else {
-        Err("请在笔记面板中使用 AI 助手。".into())
+        Err("请在主窗口使用 AI 助手。".into())
     }
 }
 
@@ -205,14 +216,45 @@ pub async fn stream_note_chat(
         endpoint,
         Duration::from_secs(600),
         directory.clone(),
+        UsageScene::Notes,
     )?;
     let image_model = image_config
         .map(|config| {
             let endpoint = config.endpoint()?;
-            ModelClient::new(config, endpoint, Duration::from_secs(600), directory)
+            ModelClient::new(
+                config,
+                endpoint,
+                Duration::from_secs(600),
+                directory,
+                UsageScene::Notes,
+            )
         })
         .transpose()?;
-    let id = request.id.clone();
+    run_chat_request(
+        &requests,
+        request.id.clone(),
+        progress,
+        move |pending_edits, progress| async move {
+            model
+                .stream_chat(request, image_model.as_ref(), &pending_edits, |event| {
+                    send_event(&progress, event)
+                })
+                .await
+        },
+    )
+    .await
+}
+
+fn send_event(progress: &Channel<ChatEvent>, event: ChatEvent) -> Result<(), String> {
+    progress.send(event).map_err(|_| "对话面板已关闭。".into())
+}
+
+async fn run_chat_request<F: Future<Output = Result<(), String>> + Send>(
+    requests: &NoteChatRequests,
+    id: String,
+    progress: Channel<ChatEvent>,
+    run: impl FnOnce(Arc<NoteEdits>, Channel<ChatEvent>) -> F + Send + 'static,
+) -> Result<(), String> {
     let task = {
         let mut active = requests.0.lock().map_err(|_| "无法启动模型请求。")?;
         if active.contains_key(&id) {
@@ -221,16 +263,8 @@ pub async fn stream_note_chat(
         let edits = Arc::new(NoteEdits::default());
         let pending_edits = Arc::clone(&edits);
         let task = spawn(async move {
-            let result = model
-                .stream_chat(request, image_model.as_ref(), &pending_edits, |event| {
-                    progress.send(event).map_err(|_| "对话面板已关闭。".into())
-                })
-                .await;
-            progress
-                .send(ChatEvent::Finished {
-                    error: result.err(),
-                })
-                .map_err(|_| "对话面板已关闭。".into())
+            let error = run(pending_edits, progress.clone()).await.err();
+            send_event(&progress, ChatEvent::Finished { error })
         });
         active.insert(
             id.clone(),
@@ -293,6 +327,14 @@ const NOTE_IMAGE_PROMPT: &str = "\n用户要求插入已生成图片时，调用
 
 impl ModelClient {
     fn chat_body(&self, request: ChatRequest) -> Result<Value, String> {
+        self.chat_body_with_prompt(request, NOTE_PROMPT)
+    }
+
+    fn chat_body_with_prompt(
+        &self,
+        request: ChatRequest,
+        system_prompt: &str,
+    ) -> Result<Value, String> {
         let protocol = self.config.protocol.chat_protocol()?;
         let deepseek = protocol == Protocol::Openai
             && (self
@@ -302,7 +344,7 @@ impl ModelClient {
                 .contains("deepseek")
                 || self.endpoint.host_str() == Some("api.deepseek.com"));
         let mut messages = Vec::new();
-        let mut prompt = NOTE_PROMPT.to_owned();
+        let mut prompt = system_prompt.to_owned();
         if request.can_edit_note && request.note.is_some() {
             prompt.push_str(NOTE_EDIT_PROMPT);
             prompt.push_str("\n整篇重写调用 replace_document，提交新的全部正文，无需查找或匹配旧正文。润色时保留旧图片引用。用户要求删除图片时调用 remove_images，按已存在的图片路径或明确的全部范围删除。图片引用不是可见文字，不能用 replace_text 删除。");
@@ -550,18 +592,10 @@ impl ModelClient {
                 performed |= outcome.is_ok();
                 results.push(call.result(protocol, outcome.as_deref().map_err(String::as_str)));
             }
-            let messages = body["messages"].as_array_mut().unwrap();
-            messages.push(round.assistant);
-            match protocol {
-                Protocol::Openai => messages.extend(results),
-                Protocol::Anthropic => messages.push(json!({"role": "user", "content": results})),
-            }
+            append_tool_results(&mut body, protocol, round.assistant, results);
             rounds += 1;
             if !can_edit_note || rounds >= MAX_TOOL_ROUNDS {
-                body["tool_choice"] = match protocol {
-                    Protocol::Openai => json!("none"),
-                    Protocol::Anthropic => json!({"type": "none"}),
-                };
+                disable_tools(&mut body, protocol);
             }
         }
     }
@@ -637,11 +671,34 @@ impl ModelClient {
             Ok(())
         }
         .await;
-        self.record_usage(&Value::Object(std::mem::take(&mut stream.usage)))
-            .await;
+        if result.is_ok() || !stream.usage.is_empty() {
+            self.record_usage(&Value::Object(std::mem::take(&mut stream.usage)), 0)
+                .await;
+        }
         result?;
         Ok(stream)
     }
+}
+
+fn append_tool_results(
+    body: &mut Value,
+    protocol: Protocol,
+    assistant: Value,
+    results: Vec<Value>,
+) {
+    let messages = body["messages"].as_array_mut().unwrap();
+    messages.push(assistant);
+    match protocol {
+        Protocol::Openai => messages.extend(results),
+        Protocol::Anthropic => messages.push(json!({"role": "user", "content": results})),
+    }
+}
+
+fn disable_tools(body: &mut Value, protocol: Protocol) {
+    body["tool_choice"] = match protocol {
+        Protocol::Openai => json!("none"),
+        Protocol::Anthropic => json!({"type": "none"}),
+    };
 }
 
 impl Attachment {
@@ -874,7 +931,7 @@ mod tests {
         thread,
     };
 
-    fn read_request(connection: &mut TcpStream, path: &str, key: &str) -> Value {
+    pub(super) fn read_request(connection: &mut TcpStream, path: &str, key: &str) -> Value {
         connection
             .set_read_timeout(Some(Duration::from_secs(3)))
             .unwrap();
@@ -906,7 +963,7 @@ mod tests {
         write!(socket, "HTTP/1.1 200 OK\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).unwrap();
     }
 
-    fn write_frame(socket: TcpStream, event: Value) {
+    pub(super) fn write_frame(socket: TcpStream, event: Value) {
         write_reply(
             socket,
             "text/event-stream",
@@ -1009,6 +1066,7 @@ mod tests {
                     endpoint,
                     Duration::from_secs(3),
                     storage.path().to_owned(),
+                    UsageScene::Notes,
                 )
                 .unwrap()
             };
@@ -1076,6 +1134,7 @@ mod tests {
             endpoint,
             Duration::from_secs(3),
             storage.path().to_owned(),
+            UsageScene::Notes,
         )
         .unwrap();
         let request = serde_json::from_value(json!({
@@ -1173,6 +1232,7 @@ mod tests {
                 endpoint,
                 Duration::from_secs(3),
                 storage.path().to_owned(),
+                UsageScene::Notes,
             )
             .unwrap();
             let request = serde_json::from_value(json!({
@@ -1282,7 +1342,10 @@ mod tests {
                 assert_eq!(body["model"], "qwen-image-3.0");
                 assert_eq!(body["response_format"], "b64_json");
                 let response = if image_ok {
-                    json!({"data": [{"b64_json": PNG}]})
+                    json!({
+                        "data": [{"b64_json": PNG}],
+                        "usage": {"input_image_count": 0, "output_image_count": 1}
+                    })
                 } else {
                     json!({"data": []})
                 };
@@ -1327,6 +1390,7 @@ mod tests {
                     endpoint,
                     Duration::from_secs(3),
                     storage.path().to_owned(),
+                    UsageScene::Notes,
                 )
                 .unwrap()
             };
@@ -1354,6 +1418,19 @@ mod tests {
             ))
             .unwrap();
             server.join().unwrap();
+            let db = crate::database::open(storage.path()).unwrap();
+            let usage = crate::database::recent_model_usage(&db).unwrap();
+            let image_usage = usage
+                .last()
+                .unwrap()
+                .entries
+                .iter()
+                .find(|entry| entry.kind == "imageGeneration")
+                .unwrap();
+            assert_eq!(image_usage.scene, "notes");
+            assert_eq!(image_usage.tokens, 0);
+            assert_eq!(image_usage.requests, 1);
+            assert_eq!(image_usage.images, i64::from(image_ok));
             assert_eq!(
                 events,
                 [
@@ -1469,6 +1546,7 @@ mod tests {
                 config.endpoint().unwrap(),
                 Duration::from_secs(3),
                 storage.path().to_owned(),
+                UsageScene::Notes,
             )
             .unwrap();
             let request: ChatRequest = serde_json::from_value(json!({
@@ -1507,8 +1585,13 @@ mod tests {
                 ]
             );
             let db = crate::database::open(storage.path()).unwrap();
-            let usage = crate::database::recent_model_tokens(&db).unwrap();
-            assert_eq!(usage.last().unwrap().tokens, 12);
+            let usage = crate::database::recent_model_usage(&db).unwrap();
+            let entries = &usage.last().unwrap().entries;
+            assert_eq!(entries.len(), 1);
+            assert_eq!(entries[0].scene, "notes");
+            assert_eq!(entries[0].kind, "chat");
+            assert_eq!(entries[0].requests, 1);
+            assert_eq!(entries[0].tokens, 12);
         }
     }
 }

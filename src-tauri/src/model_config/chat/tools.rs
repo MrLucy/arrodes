@@ -104,7 +104,12 @@ pub(super) fn insert_image_tool(protocol: Protocol) -> Value {
     )
 }
 
-fn tool_definition(protocol: Protocol, name: &str, description: &str, schema: Value) -> Value {
+pub(super) fn tool_definition(
+    protocol: Protocol,
+    name: &str,
+    description: &str,
+    schema: Value,
+) -> Value {
     let mut tool = json!({"name": name, "description": description});
     match protocol {
         Protocol::Openai => {
@@ -146,7 +151,7 @@ struct ClaudeBlock {
 pub(super) struct ToolCall {
     pub id: String,
     pub name: String,
-    input: Value,
+    pub input: Value,
 }
 
 pub(super) struct ToolRound {

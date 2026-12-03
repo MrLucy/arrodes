@@ -289,6 +289,7 @@ export function useNoteChat(
               let saving = savedImages.current.get(image.imageId);
               if (!saving) {
                 saving = invoke<string>("save_note_image", {
+                  noteId,
                   title: context.note.title,
                   data: image.data,
                 });

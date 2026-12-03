@@ -1,3 +1,7 @@
+.gallery-folder-bar {
+  box-shadow: inset 0 -1px var(--border);
+}
+
 .gallery-folders {
   scrollbar-width: none;
 }
@@ -8,17 +12,17 @@
 
 .gallery-folder[aria-pressed="true"]::after {
   position: absolute;
-  inset: auto 12px -1px;
+  inset: auto 8px 0;
   height: 2px;
-  border-radius: 1px;
+  border-radius: 1px 1px 0 0;
   background: var(--primary);
   content: "";
 }
 
 .gallery-folder[data-drop-active] {
-  border-color: var(--primary);
   color: var(--foreground);
   background: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--primary);
 }
 
 .gallery-drag-thumbnail {

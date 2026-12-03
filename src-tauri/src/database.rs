@@ -32,9 +32,44 @@ pub struct GalleryImageFile {
 }
 
 #[derive(Serialize)]
-pub struct DailyTokenUsage {
+#[serde(rename_all = "camelCase")]
+pub struct DailyModelUsage {
     pub day: String,
+    pub legacy_tokens: i64,
+    pub entries: Vec<ModelUsage>,
+}
+
+#[derive(Serialize)]
+pub struct ModelUsage {
+    pub scene: String,
+    pub kind: String,
+    pub model: String,
     pub tokens: i64,
+    pub requests: i64,
+    pub images: i64,
+}
+
+#[derive(Clone, Copy)]
+pub enum UsageScene {
+    Workspace,
+    Notes,
+    Gallery,
+    Podcast,
+    Recordings,
+    ConnectionTest,
+}
+
+impl UsageScene {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Workspace => "workspace",
+            Self::Notes => "notes",
+            Self::Gallery => "gallery",
+            Self::Podcast => "podcast",
+            Self::Recordings => "recordings",
+            Self::ConnectionTest => "connectionTest",
+        }
+    }
 }
 
 const SCHEMA: &str = "
@@ -68,6 +103,17 @@ const SCHEMA: &str = "
         tokens INTEGER NOT NULL CHECK (tokens >= 0)
     ) STRICT;
 
+    CREATE TABLE IF NOT EXISTS daily_model_usage (
+        day TEXT NOT NULL,
+        scene TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        model TEXT NOT NULL,
+        tokens INTEGER NOT NULL CHECK (tokens >= 0),
+        requests INTEGER NOT NULL CHECK (requests > 0),
+        images INTEGER NOT NULL DEFAULT 0 CHECK (images >= 0),
+        PRIMARY KEY (day, scene, kind, model)
+    ) STRICT;
+
     CREATE TABLE IF NOT EXISTS recording_groups (
         id INTEGER PRIMARY KEY,
         name TEXT NOT NULL UNIQUE
@@ -93,8 +139,28 @@ const SCHEMA: &str = "
         task_id TEXT
     ) STRICT;
 
+    CREATE TABLE IF NOT EXISTS workspace_chat_turns (
+        id TEXT PRIMARY KEY NOT NULL,
+        conversation_id TEXT NOT NULL,
+        started_at TEXT NOT NULL,
+        saved_at INTEGER NOT NULL,
+        revision INTEGER NOT NULL CHECK (revision > 0),
+        payload TEXT NOT NULL CHECK (json_type(payload) = 'object')
+    ) STRICT;
+
+    CREATE INDEX IF NOT EXISTS workspace_chat_turns_conversation
+        ON workspace_chat_turns(conversation_id, started_at);
+
+    CREATE TABLE IF NOT EXISTS note_folders (
+        id INTEGER PRIMARY KEY,
+        parent_id INTEGER REFERENCES note_folders(id) ON DELETE SET NULL,
+        name TEXT NOT NULL,
+        UNIQUE (parent_id, name)
+    ) STRICT;
+
     CREATE TABLE IF NOT EXISTS notes (
         id INTEGER PRIMARY KEY,
+        folder_id INTEGER REFERENCES note_folders(id) ON DELETE SET NULL,
         title TEXT NOT NULL,
         summary TEXT NOT NULL DEFAULT '',
         content TEXT NOT NULL DEFAULT '',
@@ -106,6 +172,26 @@ const SCHEMA: &str = "
     ) STRICT;
 
     CREATE INDEX IF NOT EXISTS notes_updated_at ON notes(updated_at DESC);
+
+    CREATE TABLE IF NOT EXISTS whiteboards (
+        id TEXT PRIMARY KEY NOT NULL,
+        title TEXT NOT NULL CHECK (length(trim(title)) > 0),
+        scene_revision INTEGER NOT NULL DEFAULT 1 CHECK (scene_revision > 0),
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+    ) STRICT;
+
+    CREATE INDEX IF NOT EXISTS whiteboards_updated_at ON whiteboards(updated_at DESC);
+
+    CREATE TABLE IF NOT EXISTS note_images (
+        path TEXT PRIMARY KEY NOT NULL,
+        note_id INTEGER NOT NULL REFERENCES notes(id) ON DELETE CASCADE
+    ) STRICT;
+
+    CREATE TABLE IF NOT EXISTS note_id_sequence (
+        singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+        last_id INTEGER NOT NULL
+    ) STRICT;
 
     CREATE TABLE IF NOT EXISTS podcast_jobs (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -236,10 +322,20 @@ pub fn open(app_data_dir: &Path) -> Result<Connection, String> {
         .execute_batch("PRAGMA foreign_keys = ON;")
         .map_err(db_error)?;
     connection.execute_batch(SCHEMA).map_err(db_error)?;
+    let migrate_note_folders = !has_column(&connection, "note_folders", "parent_id")?;
     if !has_column(&connection, "gallery_images", "capture_metadata")?
         || !has_column(&connection, "recordings", "name")?
         || !has_column(&connection, "recordings", "group_id")?
+        || !has_column(&connection, "daily_model_usage", "images")?
+        || !has_column(&connection, "notes", "folder_id")?
+        || migrate_note_folders
     {
+        if migrate_note_folders {
+            // Replacing the legacy table must leave existing notes' folder IDs intact.
+            connection
+                .execute_batch("PRAGMA foreign_keys = OFF;")
+                .map_err(db_error)?;
+        }
         let migration = connection
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .map_err(db_error)?;
@@ -264,22 +360,94 @@ pub fn open(app_data_dir: &Path) -> Result<Connection, String> {
                 )
                 .map_err(db_error)?;
         }
+        if !has_column(&migration, "daily_model_usage", "images")? {
+            migration
+                .execute(
+                    "ALTER TABLE daily_model_usage ADD COLUMN images INTEGER NOT NULL DEFAULT 0 CHECK (images >= 0)",
+                    [],
+                )
+                .map_err(db_error)?;
+        }
+        if !has_column(&migration, "notes", "folder_id")? {
+            migration
+                .execute(
+                    "ALTER TABLE notes ADD COLUMN folder_id INTEGER REFERENCES note_folders(id) ON DELETE SET NULL",
+                    [],
+                )
+                .map_err(db_error)?;
+        }
+        if migrate_note_folders && !has_column(&migration, "note_folders", "parent_id")? {
+            migration
+                .execute_batch(
+                    "CREATE TABLE note_folders_new (
+                        id INTEGER PRIMARY KEY,
+                        parent_id INTEGER REFERENCES note_folders_new(id) ON DELETE SET NULL,
+                        name TEXT NOT NULL,
+                        UNIQUE (parent_id, name)
+                     ) STRICT;
+                     INSERT INTO note_folders_new (id, name) SELECT id, name FROM note_folders;
+                     DROP TABLE note_folders;
+                     ALTER TABLE note_folders_new RENAME TO note_folders;",
+                )
+                .map_err(db_error)?;
+        }
         migration.commit().map_err(db_error)?;
+        if migrate_note_folders {
+            connection
+                .execute_batch("PRAGMA foreign_keys = ON;")
+                .map_err(db_error)?;
+        }
     }
+    connection
+        .execute_batch(
+            "CREATE UNIQUE INDEX IF NOT EXISTS note_folders_root_name
+             ON note_folders(name) WHERE parent_id IS NULL;",
+        )
+        .map_err(db_error)?;
     Ok(connection)
 }
 
-pub fn record_model_tokens(db: &Connection, tokens: i64) -> Result<(), String> {
+pub fn record_model_usage(
+    db: &Connection,
+    scene: UsageScene,
+    kind: &str,
+    model: &str,
+    tokens: Option<i64>,
+    images: i64,
+) -> Result<(), String> {
     db.execute(
-        "INSERT INTO daily_token_usage (day, tokens) VALUES (date('now', 'localtime'), ?1)
-         ON CONFLICT(day) DO UPDATE SET tokens = daily_token_usage.tokens + excluded.tokens",
-        [tokens],
+        "INSERT INTO daily_model_usage (day, scene, kind, model, tokens, requests, images)
+         VALUES (date('now', 'localtime'), ?1, ?2, ?3, ?4, 1, ?5)
+         ON CONFLICT(day, scene, kind, model) DO UPDATE SET
+            tokens = daily_model_usage.tokens + excluded.tokens,
+            requests = daily_model_usage.requests + 1,
+            images = daily_model_usage.images + excluded.images",
+        params![scene.as_str(), kind, model, tokens.unwrap_or(0), images],
     )
     .map_err(db_error)?;
     Ok(())
 }
 
-pub fn recent_model_tokens(db: &Connection) -> Result<Vec<DailyTokenUsage>, String> {
+pub async fn save_model_usage(
+    directory: PathBuf,
+    scene: UsageScene,
+    kind: &'static str,
+    model: String,
+    tokens: Option<i64>,
+    images: i64,
+) {
+    let saved = tauri::async_runtime::spawn_blocking(move || {
+        record_model_usage(&open(&directory)?, scene, kind, &model, tokens, images)
+    })
+    .await;
+    match saved {
+        Ok(Ok(())) => {}
+        Ok(Err(error)) => eprintln!("无法保存模型用量。{error}"),
+        Err(error) => eprintln!("无法保存模型用量。{error}"),
+    }
+}
+
+pub fn recent_model_usage(db: &Connection) -> Result<Vec<DailyModelUsage>, String> {
     let mut query = db
         .prepare(
             "WITH RECURSIVE days(day) AS (
@@ -287,20 +455,37 @@ pub fn recent_model_tokens(db: &Connection) -> Result<Vec<DailyTokenUsage>, Stri
                 UNION ALL
                 SELECT date(day, '+1 day') FROM days WHERE day < date('now', 'localtime')
              )
-             SELECT days.day, coalesce(daily_token_usage.tokens, 0)
-             FROM days LEFT JOIN daily_token_usage USING (day)
-             ORDER BY days.day",
+             SELECT days.day, coalesce(legacy.tokens, 0),
+                    usage.scene, usage.kind, usage.model, usage.tokens, usage.requests, usage.images
+             FROM days
+             LEFT JOIN daily_token_usage AS legacy ON legacy.day = days.day
+             LEFT JOIN daily_model_usage AS usage ON usage.day = days.day
+             ORDER BY days.day, usage.scene, usage.kind, usage.model",
         )
         .map_err(db_error)?;
-    let rows = query
-        .query_map([], |row| {
-            Ok(DailyTokenUsage {
-                day: row.get(0)?,
-                tokens: row.get(1)?,
-            })
-        })
-        .map_err(db_error)?;
-    rows.collect::<Result<_, _>>().map_err(db_error)
+    let mut rows = query.query([]).map_err(db_error)?;
+    let mut days: Vec<DailyModelUsage> = Vec::new();
+    while let Some(row) = rows.next().map_err(db_error)? {
+        let day: String = row.get(0).map_err(db_error)?;
+        if days.last().is_none_or(|entry| entry.day != day) {
+            days.push(DailyModelUsage {
+                day,
+                legacy_tokens: row.get(1).map_err(db_error)?,
+                entries: Vec::new(),
+            });
+        }
+        if let Some(scene) = row.get(2).map_err(db_error)? {
+            days.last_mut().unwrap().entries.push(ModelUsage {
+                scene,
+                kind: row.get(3).map_err(db_error)?,
+                model: row.get(4).map_err(db_error)?,
+                tokens: row.get(5).map_err(db_error)?,
+                requests: row.get(6).map_err(db_error)?,
+                images: row.get(7).map_err(db_error)?,
+            });
+        }
+    }
+    Ok(days)
 }
 
 fn has_column(db: &Connection, table: &str, column: &str) -> Result<bool, String> {
@@ -479,6 +664,19 @@ pub fn is_uploaded_image(db: &Connection, path: &Path) -> Result<bool, String> {
     .map_err(db_error)
 }
 
+pub fn delete_gallery_image(db: &Connection, path: &Path) -> Result<(), String> {
+    let deleted = db
+        .execute(
+            "DELETE FROM gallery_images WHERE path = ?1",
+            [path_text(path)?],
+        )
+        .map_err(db_error)?;
+    if deleted == 0 {
+        return Err("图片未收录在画廊中。".into());
+    }
+    Ok(())
+}
+
 #[cfg(target_os = "macos")]
 pub fn uploaded_image_path(db: &Connection, id: i64) -> Result<PathBuf, String> {
     db.query_row(
@@ -580,6 +778,37 @@ fn sql_bytes(bytes: u64) -> Result<i64, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn keeps_existing_image_calls_when_adding_generated_image_counts() {
+        let directory = tempfile::tempdir().unwrap();
+        let db = open(directory.path()).unwrap();
+        db.execute_batch(
+            "ALTER TABLE daily_model_usage DROP COLUMN images;
+             INSERT INTO daily_model_usage (day, scene, kind, model, tokens, requests)
+             VALUES (date('now', 'localtime'), 'notes', 'imageGeneration', 'image-model', 0, 1);",
+        )
+        .unwrap();
+        drop(db);
+
+        let db = open(directory.path()).unwrap();
+        let days = recent_model_usage(&db).unwrap();
+        let saved = &days.last().unwrap().entries[0];
+        assert_eq!((saved.requests, saved.images), (1, 0));
+
+        record_model_usage(
+            &db,
+            UsageScene::Notes,
+            "imageGeneration",
+            "image-model",
+            Some(10),
+            1,
+        )
+        .unwrap();
+        let days = recent_model_usage(&db).unwrap();
+        let saved = &days.last().unwrap().entries[0];
+        assert_eq!((saved.requests, saved.images, saved.tokens), (2, 1, 10));
+    }
 
     #[test]
     fn initialize_restores_missing_voice_types_and_preserves_existing_rows() {

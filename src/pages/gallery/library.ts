@@ -91,6 +91,8 @@ type GalleryAnalysisReport = {
 };
 
 export const isBrowserGallery = !isTauri();
+export const supportsGalleryWallpaper =
+  !isBrowserGallery && navigator.userAgent.includes("Macintosh");
 
 export async function loadGalleryLibrary(
   requestedFolder: string | null,
@@ -129,6 +131,84 @@ export function moveGalleryImage(
   folder: string | null,
 ): Promise<void> {
   return invoke("move_gallery_image", { path, folder });
+}
+
+type GalleryDeleteReport = {
+  deleted: string[];
+  hideOnly: string[];
+  failures: { path: string; message: string }[];
+};
+
+export function deleteGalleryImages(
+  rootDirectory: string,
+  photos: readonly GalleryPhoto[],
+): Promise<GalleryDeleteReport> {
+  return invoke("delete_gallery_images", {
+    rootDirectory,
+    paths: photos.map(({ path }) => path),
+  });
+}
+
+export type GalleryScanPhoto = {
+  id: number;
+  path: string;
+  filename: string;
+  imported: boolean;
+};
+
+export type GalleryScanPage = {
+  pageSize: number;
+  total: number;
+  skipped: number;
+  done: boolean;
+  photos: GalleryScanPhoto[];
+};
+
+export type GalleryImportMode = "copy" | "move";
+
+type GalleryImportReport = {
+  imported: number[];
+  failures: GalleryAnalysisFailure[];
+};
+
+export function startGalleryScan(): Promise<number> {
+  return invoke("start_gallery_scan");
+}
+
+export function getGalleryScan(
+  scanId: number,
+  page: number,
+): Promise<GalleryScanPage> {
+  return invoke("get_gallery_scan", { scanId, page });
+}
+
+export function stopGalleryScan(
+  scanId: number,
+  discard: boolean,
+): Promise<void> {
+  return invoke("stop_gallery_scan", { scanId, discard });
+}
+
+export function getGalleryScanThumbnail(
+  scanId: number,
+  photoId: number,
+): Promise<string | null> {
+  return invoke("get_gallery_scan_thumbnail", { scanId, photoId });
+}
+
+export function importGalleryScan(
+  scanId: number,
+  photoIds: number[],
+  mode: GalleryImportMode,
+  { folder, rootDirectory }: GalleryLibrary,
+): Promise<GalleryImportReport> {
+  return invoke("import_gallery_scan", {
+    scanId,
+    photoIds,
+    mode,
+    folder,
+    rootDirectory,
+  });
 }
 
 export function analyzeGalleryFolder(
@@ -200,4 +280,8 @@ export function loadPhotoCaptureMetadata(
   path: string,
 ): Promise<PhotoCaptureMetadata | null> {
   return invoke("get_gallery_photo_capture_metadata", { path });
+}
+
+export function setGalleryWallpaper(path: string): Promise<void> {
+  return invoke("set_gallery_wallpaper", { path });
 }

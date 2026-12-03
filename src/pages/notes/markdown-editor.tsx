@@ -30,6 +30,7 @@ const NoteStarterKit = StarterKit.extend({
 });
 
 type Props = {
+  noteId: number;
   title: string;
   initialContent: string;
   imageDirectory?: string;
@@ -42,6 +43,7 @@ type Props = {
  * 对外的 onChange 始终回传 Markdown 文本，与 notes.content 字段一致。
  */
 export function MarkdownEditor({
+  noteId,
   title,
   initialContent,
   imageDirectory,
@@ -72,6 +74,7 @@ export function MarkdownEditor({
       }),
       Placeholder.configure({ placeholder: "用 Markdown 记录…" }),
       noteImage({
+        noteId,
         imageDirectory,
         onError: setImageError,
       }),

@@ -15,7 +15,7 @@ type DropResult = Result<DroppedFile, String>;
 mod macos {
     use super::{DropResult, DroppedFile, Point};
     use std::{
-        ffi::{CStr, OsStr, c_char, c_void},
+        ffi::{OsStr, c_void},
         os::unix::ffi::OsStrExt,
         path::{Path, PathBuf},
         sync::{Mutex, OnceLock},
@@ -65,7 +65,7 @@ mod macos {
             font_length: usize,
             panel_changed: extern "C" fn(u8),
             drag_changed: extern "C" fn(bool, f64, f64),
-            file_dropped: extern "C" fn(*const c_char, bool, f64, f64),
+            file_dropped: extern "C" fn(*const u8, usize, f64, f64),
         );
         fn arrodes_set_notch_panel(kind: u8, width: f64, height: f64) -> bool;
         fn arrodes_set_notch_podcast_playing(playing: bool);
@@ -216,27 +216,37 @@ mod macos {
         }
     }
 
-    extern "C" fn file_dropped(path: *const c_char, multiple: bool, x: f64, y: f64) {
-        let path = if path.is_null() {
-            None
+    extern "C" fn file_dropped(paths: *const u8, length: usize, x: f64, y: f64) {
+        let paths = if length == 0 {
+            Vec::new()
         } else {
-            // AppKit owns the string. Copy its filesystem bytes before returning.
-            let bytes = unsafe { CStr::from_ptr(path) }.to_bytes();
-            Some(PathBuf::from(OsStr::from_bytes(bytes)))
+            // AppKit owns this buffer of NUL-separated paths until the callback returns.
+            let bytes = unsafe { std::slice::from_raw_parts(paths, length) };
+            bytes
+                .split(|&byte| byte == 0)
+                .filter(|path| !path.is_empty())
+                .map(|path| PathBuf::from(OsStr::from_bytes(path)))
+                .collect::<Vec<_>>()
         };
         tauri::async_runtime::spawn_blocking(move || {
-            let result = match (path, multiple) {
-                (_, true) => Err("一次只能上传一个文件。".into()),
-                (Some(path), false) => APP
-                    .get()
-                    .ok_or_else(|| "上传面板尚未就绪。".to_string())
-                    .and_then(|app| upload_file(app, path, [x, y], true)),
-                _ => Err("无法读取拖入的文件。".into()),
-            };
-            STATE.lock().unwrap().dropped.push(result);
-            if let Some(app) = APP.get() {
-                let _ = app.emit_to(WINDOW, "notch-panel:drop-ready", ());
+            let Some(app) = APP.get() else { return };
+            let mut results = Vec::with_capacity(paths.len());
+            for path in paths {
+                let result = upload_file(app, &path, [x, y], true).map_err(|error| {
+                    format!(
+                        "「{}」上传失败。{error}",
+                        path.file_name()
+                            .unwrap_or(path.as_os_str())
+                            .to_string_lossy()
+                    )
+                });
+                results.push(result);
             }
+            if results.is_empty() {
+                results.push(Err("无法读取拖入的文件。".into()));
+            }
+            STATE.lock().unwrap().dropped.extend(results);
+            let _ = app.emit_to(WINDOW, "notch-panel:drop-ready", ());
         });
     }
 
@@ -256,14 +266,14 @@ mod macos {
                 return Ok(None);
             };
             let path = selection.into_path().map_err(|error| error.to_string())?;
-            upload_file(app, path, [0.0, 0.0], false).map(Some)
+            upload_file(app, &path, [0.0, 0.0], false).map(Some)
         })
         .await
         .map_err(|error| error.to_string())?
     }
 
-    fn upload_file(app: &AppHandle, path: PathBuf, point: Point, analyze: bool) -> DropResult {
-        let uploaded = gallery_storage::record_uploaded_file(app, &path)?;
+    fn upload_file(app: &AppHandle, path: &Path, point: Point, analyze: bool) -> DropResult {
+        let uploaded = gallery_storage::record_uploaded_file(app, path)?;
         let thumbnail = uploaded.image_path.as_deref().and_then(image_thumbnail);
         if uploaded.image_path.is_some() {
             let _ = app.emit_to("main", "gallery:images-changed", ());

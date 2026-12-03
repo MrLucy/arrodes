@@ -55,14 +55,14 @@ export function GalleryFolders({
   }, []);
 
   return (
-    <div className="gallery-inset flex shrink-0 items-center gap-3 border-b border-border">
+    <div className="gallery-folder-bar flex shrink-0 items-center gap-2 ps-2 pe-3 @min-[32rem]/gallery:pe-6">
       <div
         ref={scroller}
         aria-label="画廊文件夹"
         className="gallery-folders min-w-0 flex-1 overflow-x-auto overflow-y-hidden overscroll-x-contain"
         role="group"
       >
-        <ul className="flex w-max gap-2 pt-1 pb-2">
+        <ul className="flex w-max gap-1">
           {[null, ...folders].map((folder) => {
             const name = folder?.name ?? null;
             const selected = name === selectedFolder;
@@ -78,16 +78,16 @@ export function GalleryFolders({
                 <button
                   ref={selected ? selectedButton : undefined}
                   aria-pressed={selected}
-                  className="gallery-folder relative flex h-9 max-w-48 cursor-pointer items-center gap-2 rounded-lg border border-transparent px-3 text-sm text-muted-foreground motion-safe:transition-colors hover:bg-muted/40 hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-pressed:border-border aria-pressed:bg-muted/40 aria-pressed:text-foreground"
+                  className="gallery-folder relative flex h-8 max-w-48 cursor-pointer items-center gap-1.5 rounded-md px-2 text-sm text-muted-foreground motion-safe:transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-pressed:text-foreground"
                   data-drop-active={
                     canDrop && dropFolder === name ? "" : undefined
                   }
                   data-gallery-drop-folder={canDrop ? (name ?? "") : undefined}
                   onClick={() => onSelect(name)}
-                  title={name ?? "查看全部图片"}
+                  title={name ?? "查看未分组图片"}
                   type="button"
                 >
-                  <FolderIcon color={folder?.color} root={name === null} />
+                  <FolderIcon color={folder?.color} />
                   <span className="min-w-0 truncate">{label}</span>
                 </button>
               </li>
@@ -97,7 +97,7 @@ export function GalleryFolders({
       </div>
       <p
         aria-live="polite"
-        className="shrink-0 pb-1 text-xs/4 whitespace-nowrap text-muted-foreground tabular-nums"
+        className="shrink-0 text-xs/4 whitespace-nowrap text-muted-foreground tabular-nums"
       >
         {summary}
       </p>

@@ -153,15 +153,18 @@ fn render_svg(path: &Path, max_size: u32) -> Option<(u32, u32, Pixmap)> {
 }
 
 pub fn analysis_thumbnail(path: &Path) -> Option<String> {
-    const MAX_SIZE: u32 = 896;
+    thumbnail(path, 896)
+}
+
+pub fn thumbnail(path: &Path, max_size: u32) -> Option<String> {
     if path
         .extension()
         .is_some_and(|ext| ext.eq_ignore_ascii_case("svg"))
-        && let Some((_, _, sample)) = render_svg(path, MAX_SIZE)
+        && let Some((_, _, sample)) = render_svg(path, max_size)
     {
         return Some(STANDARD.encode(sample.encode_png().ok()?));
     }
-    raster_thumbnail(path, MAX_SIZE)
+    raster_thumbnail(path, max_size)
 }
 
 #[cfg(target_os = "macos")]

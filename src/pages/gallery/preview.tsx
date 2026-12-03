@@ -1,8 +1,15 @@
-import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
-import { type KeyboardEvent, useLayoutEffect, useRef } from "react";
+import {
+  ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
+  Trash2,
+  Wallpaper,
+} from "lucide-react";
+import { type KeyboardEvent, useLayoutEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 
+import { setGalleryWallpaper, supportsGalleryWallpaper } from "./library";
 import { PhotoDetails } from "./photo-details";
 import { type GalleryPhoto, type PhotoTag } from "./photos";
 import { ZoomablePhoto } from "./zoomable-photo";
@@ -12,7 +19,9 @@ type GalleryPreviewProps = {
   index: number;
   onSelect: (index: number) => void;
   onClose: () => void;
+  onDelete: (photo: GalleryPhoto, trigger: HTMLButtonElement) => void;
   onTagsChange: (photo: GalleryPhoto, tags: PhotoTag[]) => void;
+  deleteError: string;
   tagsReadOnly: boolean;
 };
 
@@ -24,7 +33,9 @@ export function GalleryPreview({
   index,
   onSelect,
   onClose,
+  onDelete,
   onTagsChange,
+  deleteError,
   tagsReadOnly,
 }: GalleryPreviewProps) {
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -33,6 +44,14 @@ export function GalleryPreview({
   const photo = photos[index];
   const hasPrevious = index > 0;
   const hasNext = index + 1 < photos.length;
+  const [settingWallpaper, setSettingWallpaper] = useState(false);
+  const [wallpaperResult, setWallpaperResult] = useState<{
+    path: string;
+    message: string;
+    failed: boolean;
+  } | null>(null);
+  const wallpaperFeedback =
+    wallpaperResult?.path === photo.path ? wallpaperResult : null;
 
   useLayoutEffect(() => {
     closeButton.current?.focus({ preventScroll: true });
@@ -63,6 +82,24 @@ export function GalleryPreview({
     const nextIndex = index + offset;
     if (nextIndex >= 0 && nextIndex < photos.length) {
       onSelect(nextIndex);
+    }
+  }
+
+  async function applyWallpaper() {
+    const { path } = photo;
+    setSettingWallpaper(true);
+    setWallpaperResult(null);
+    try {
+      await setGalleryWallpaper(path);
+      setWallpaperResult({ path, message: "已设为桌面壁纸。", failed: false });
+    } catch (reason) {
+      setWallpaperResult({
+        path,
+        message: typeof reason === "string" ? reason : "无法设置壁纸，请重试。",
+        failed: true,
+      });
+    } finally {
+      setSettingWallpaper(false);
     }
   }
 
@@ -99,7 +136,7 @@ export function GalleryPreview({
       onKeyDown={handleKeyDown}
       tabIndex={-1}
     >
-      <header className="gallery-inset flex min-h-14 shrink-0 items-center gap-3 border-b border-border">
+      <header className="media-page-header shrink-0" data-tauri-drag-region>
         <Button
           ref={closeButton}
           aria-label="返回画廊"
@@ -120,7 +157,45 @@ export function GalleryPreview({
         <p className="shrink-0 text-xs text-muted-foreground tabular-nums">
           {index + 1} / {photos.length}
         </p>
+        {supportsGalleryWallpaper && (
+          <Button
+            disabled={settingWallpaper}
+            onClick={() => void applyWallpaper()}
+            size="sm"
+            variant="outline"
+          >
+            <Wallpaper aria-hidden="true" />
+            {settingWallpaper ? "正在设置…" : "设为壁纸"}
+          </Button>
+        )}
+        <Button
+          aria-label="删除当前图片"
+          onClick={(event) => onDelete(photo, event.currentTarget)}
+          size="sm"
+          variant="destructive"
+        >
+          <Trash2 aria-hidden="true" />
+          删除
+        </Button>
       </header>
+
+      {wallpaperFeedback && (
+        <p
+          className={`gallery-inset shrink-0 py-2 text-xs/4 wrap-anywhere ${wallpaperFeedback.failed ? "text-destructive" : "text-muted-foreground"}`}
+          role={wallpaperFeedback.failed ? "alert" : "status"}
+        >
+          {wallpaperFeedback.message}
+        </p>
+      )}
+
+      {deleteError && (
+        <p
+          className="gallery-inset shrink-0 py-2 text-xs/4 wrap-anywhere text-destructive"
+          role="alert"
+        >
+          {deleteError}
+        </p>
+      )}
 
       <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,2fr)_minmax(0,1fr)] @xl/gallery:grid-cols-[minmax(0,1fr)_minmax(0,min(34%,17.5rem))] @xl/gallery:grid-rows-1">
         <div className="flex min-h-0 min-w-0 flex-col bg-background">

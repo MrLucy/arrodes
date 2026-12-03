@@ -5,10 +5,11 @@ import {
   Cpu,
   FolderOpen,
   Images,
-  LayoutGrid,
+  MessageSquareText,
   Mic,
   NotebookPen,
   Palette,
+  Presentation,
   Settings,
   Settings2,
 } from "lucide-react";
@@ -19,6 +20,9 @@ import { SidebarRow } from "./row";
 
 const headerActionClassName =
   "grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sidebar-ring disabled:bg-transparent disabled:text-muted-foreground disabled:opacity-50";
+
+const sidebarActionClassName =
+  "flex min-h-8 w-full items-center gap-2.5 rounded-lg px-3 text-left hover:bg-sidebar-accent/65 hover:text-sidebar-accent-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sidebar-ring";
 
 function SidebarGroup({
   title,
@@ -77,21 +81,10 @@ const AppSidebar = ({ inSettings }: { inSettings: boolean }) => {
         data-tauri-drag-region
         className="mb-1 flex h-9 shrink-0 items-center justify-end px-2 sm:px-3"
       >
-        {inSettings ? (
-          <button
-            aria-label="打开配置目录"
-            className={`${headerActionClassName} enabled:cursor-pointer`}
-            disabled={!desktop || openingDirectory}
-            onClick={() => void openConfigDirectory()}
-            title={desktop ? "打开配置目录" : "请在桌面应用中打开配置目录"}
-            type="button"
-          >
-            <FolderOpen aria-hidden="true" className="size-4 stroke-[1.75]" />
-          </button>
-        ) : (
+        {!inSettings && (
           <Link
             aria-label="设置"
-            className={headerActionClassName}
+            className={`${headerActionClassName} -me-1.5`}
             title="设置"
             to="/settings/appearance"
           >
@@ -99,19 +92,27 @@ const AppSidebar = ({ inSettings }: { inSettings: boolean }) => {
           </Link>
         )}
       </div>
-      {inSettings && directoryError && (
-        <p
-          className="px-2 pb-2 text-xs break-words text-destructive"
-          role="alert"
-        >
-          {directoryError}
-        </p>
+      {inSettings && (
+        <div className="mb-3 shrink-0 px-2 sm:px-3">
+          <div className="border-b border-sidebar-border pb-2">
+            <Link
+              className={`${sidebarActionClassName} text-sm/5 font-medium`}
+              to="/"
+            >
+              <ArrowLeft
+                aria-hidden="true"
+                className="size-4 shrink-0 stroke-[1.75]"
+              />
+              返回工作台
+            </Link>
+          </div>
+        </div>
       )}
       <nav
         aria-label={inSettings ? "设置菜单" : "主页菜单"}
-        className="px-2 sm:px-3"
+        className="min-h-0 overflow-y-auto px-2 sm:px-3"
       >
-        <div className="flex flex-col gap-3 pt-3">
+        <div className="flex flex-col gap-3">
           {inSettings ? (
             <>
               <SidebarGroup title="通用">
@@ -133,20 +134,23 @@ const AppSidebar = ({ inSettings }: { inSettings: boolean }) => {
             </>
           ) : (
             <>
-              <SidebarGroup title="工作台">
-                <SidebarRow icon={LayoutGrid} to="/">
-                  概览
+              <ul role="list">
+                <SidebarRow icon={MessageSquareText} to="/">
+                  AI 助手
                 </SidebarRow>
+              </ul>
+              <SidebarGroup title="内容库">
                 <SidebarRow icon={NotebookPen} to="/notes">
                   笔记
                 </SidebarRow>
-              </SidebarGroup>
-              <SidebarGroup title="媒体">
+                <SidebarRow icon={Mic} to="/recordings">
+                  录音
+                </SidebarRow>
                 <SidebarRow icon={Images} to="/gallery">
                   画廊
                 </SidebarRow>
-                <SidebarRow icon={Mic} to="/recordings">
-                  录音
+                <SidebarRow icon={Presentation} to="/whiteboard">
+                  白板
                 </SidebarRow>
               </SidebarGroup>
             </>
@@ -154,12 +158,30 @@ const AppSidebar = ({ inSettings }: { inSettings: boolean }) => {
         </div>
       </nav>
       {inSettings && (
-        <div className="mt-auto px-2 pt-3 sm:px-3">
-          <ul role="list">
-            <SidebarRow icon={ArrowLeft} to="/">
-              返回工作台
-            </SidebarRow>
-          </ul>
+        <div className="mt-auto shrink-0 px-2 pt-3 sm:px-3">
+          <div className="border-t border-sidebar-border pt-2">
+            {directoryError && (
+              <p
+                className="px-3 pb-2 text-xs break-words text-destructive"
+                role="alert"
+              >
+                {directoryError}
+              </p>
+            )}
+            <button
+              className={`${sidebarActionClassName} text-xs/4 text-muted-foreground disabled:opacity-50 disabled:hover:bg-transparent disabled:hover:text-muted-foreground`}
+              disabled={!desktop || openingDirectory}
+              onClick={() => void openConfigDirectory()}
+              title={desktop ? undefined : "请在桌面应用中打开配置目录"}
+              type="button"
+            >
+              <FolderOpen
+                aria-hidden="true"
+                className="size-4 shrink-0 stroke-[1.75]"
+              />
+              打开配置目录
+            </button>
+          </div>
         </div>
       )}
     </aside>

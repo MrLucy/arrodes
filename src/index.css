@@ -38,6 +38,9 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --color-surface: var(--surface);
+  --color-surface-inset: var(--surface-inset);
+  --color-surface-raised: var(--surface-raised);
   --color-foreground: var(--foreground);
   --color-background: var(--background);
   --radius-sm: calc(var(--radius) - 4px);
@@ -68,6 +71,10 @@
 [data-theme-preview="light"] {
   color-scheme: light;
 
+  --surface: oklch(0.948 0.002 286);
+  --surface-inset: var(--card);
+  --surface-raised: oklch(0.912 0.003 286);
+  --brand: #0071e3;
   --background: oklch(1 0 0);
   --foreground: oklch(0.141 0.005 285.823);
   --card: oklch(1 0 0);
@@ -106,6 +113,10 @@
 [data-theme-preview="dark"] {
   color-scheme: dark;
 
+  --surface: oklch(0.212 0 0);
+  --surface-inset: oklch(0.172 0 0);
+  --surface-raised: oklch(0.265 0 0);
+  --brand: #0a84ff;
   --background: oklch(0.141 0.005 285.823);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.21 0.006 285.885);

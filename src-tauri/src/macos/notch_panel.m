@@ -60,7 +60,7 @@ static NSScreen *PreferredScreen(void) {
 
 typedef void (*PanelChanged)(uint8_t kind);
 typedef void (*DragChanged)(bool active, double x, double y);
-typedef void (*FileDropped)(const char *path, bool multiple, double x, double y);
+typedef void (*FileDropped)(const uint8_t *paths, size_t length, double x, double y);
 
 static const uint8_t UploadPanel = 1;
 static const uint8_t VoicePanel = 2;
@@ -520,12 +520,17 @@ static NSFont *LoadDropCueFont(const uint8_t *bytes, size_t length) {
         readObjectsForClasses:@[NSURL.class]
                       options:@{NSPasteboardURLReadingFileURLsOnlyKey: @YES}];
     NSPoint point = [self contentPointForScreenPoint:screenPoint];
-    const char *path = urls.count == 1 ? urls.firstObject.filePathURL.fileSystemRepresentation : NULL;
+    // Pass the filesystem bytes for every URL, separated by NUL.
+    NSMutableData *paths = [NSMutableData data];
+    for (NSURL *url in urls) {
+        const char *path = url.filePathURL.fileSystemRepresentation;
+        if (path) [paths appendBytes:path length:strlen(path) + 1];
+    }
 
     [self stopGlobalFileDrag];
     [self endFileDrag];
-    _fileDropped(path, urls.count > 1, point.x, point.y);
-    return path != NULL && urls.count == 1;
+    _fileDropped(paths.bytes, paths.length, point.x, point.y);
+    return paths.length > 0;
 }
 
 - (id)prepareExpandedPathForSize:(CGSize)size fromPath:(CGPathRef)currentPath {

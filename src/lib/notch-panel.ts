@@ -134,7 +134,7 @@ export function useNotchPanelContent() {
 
 export function useNotchPanelDrop(
   enabled: boolean,
-  onDrop: (drop: NotchFileDrop) => void,
+  onDrop: (drops: NotchFileDrop[]) => void,
 ) {
   const [drag, setDrag] = useState<NotchPoint | null>(null);
   const receive = useEffectEvent(onDrop);
@@ -148,10 +148,7 @@ export function useNotchPanelDrop(
     async function receiveDrop() {
       if (disposed) return;
       const packets = await invoke<NotchFileDrop[]>("take_notch_drops");
-      if (disposed) return;
-      for (const packet of packets) {
-        receive(packet);
-      }
+      if (!disposed && packets.length) receive(packets);
     }
 
     const dragSubscription = listen<NotchPoint | null>(

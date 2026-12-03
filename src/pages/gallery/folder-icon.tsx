@@ -1,22 +1,14 @@
 import "./folder-icon.css";
 
-import { Images } from "lucide-react";
 import { type CSSProperties } from "react";
 
 import { defaultGalleryColor } from "./library";
 
 type FolderIconProps = {
   color?: string | null;
-  root?: boolean;
 };
 
-export function FolderIcon({ color, root }: FolderIconProps) {
-  if (root) {
-    return (
-      <Images aria-hidden="true" className="size-4 shrink-0 stroke-[1.5]" />
-    );
-  }
-
+export function FolderIcon({ color }: FolderIconProps) {
   return (
     <span
       aria-hidden="true"

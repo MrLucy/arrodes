@@ -1,0 +1,169 @@
+.whiteboard-editor .excalidraw,
+.excalidraw.excalidraw-modal-container {
+  --ui-font: var(--font-sans);
+  --default-bg-color: var(--background);
+  --island-bg-color: var(--card);
+  --sidebar-bg-color: var(--card);
+  --popup-bg-color: var(--popover);
+  --popup-secondary-bg-color: var(--muted);
+  --popup-text-color: var(--popover-foreground);
+  --color-on-surface: var(--foreground);
+  --color-surface-high: var(--accent);
+  --color-surface-mid: var(--muted);
+  --color-surface-low: var(--secondary);
+  --color-surface-lowest: var(--background);
+  --color-surface-primary-container: color-mix(
+    in oklab,
+    var(--primary) 25%,
+    var(--card)
+  );
+  --color-on-primary-container: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-darker: color-mix(
+    in oklab,
+    var(--primary) 85%,
+    var(--foreground)
+  );
+  --color-primary-darkest: color-mix(
+    in oklab,
+    var(--primary) 70%,
+    var(--foreground)
+  );
+  --color-primary-light: color-mix(in oklab, var(--primary) 14%, var(--card));
+  --color-primary-light-darker: color-mix(
+    in oklab,
+    var(--primary) 22%,
+    var(--card)
+  );
+  --color-primary-hover: var(--color-primary-darker);
+  --color-primary-contrast-offset: var(--color-primary-darker);
+  --color-brand-hover: var(--color-primary-hover);
+  --color-brand-active: var(--color-primary-darkest);
+  --color-selection: var(--primary);
+  --color-icon-white: var(--primary-foreground);
+  --color-border-outline: var(--ring);
+  --color-border-outline-variant: var(--border);
+  --default-border-color: var(--border);
+  --dialog-border-color: var(--border);
+  --sidebar-border-color: var(--border);
+  --input-bg-color: var(--background);
+  --input-border-color: var(--input);
+  --input-hover-bg-color: var(--accent);
+  --input-label-color: var(--muted-foreground);
+  --keybinding-color: var(--muted-foreground);
+  --focus-highlight-color: var(--ring);
+  --button-hover-bg: var(--accent);
+  --button-active-bg: var(--accent);
+  --border-radius-lg: var(--radius);
+  --border-radius-md: calc(var(--radius) - 2px);
+  --default-button-size: 2rem;
+  --lg-button-size: 2rem;
+  --shadow-island: inset 0 0 0 1px var(--border), var(--shadow-sm);
+  --modal-shadow: var(--shadow-lg);
+  --sidebar-shadow: var(--shadow-lg);
+}
+
+.whiteboard-editor > .excalidraw {
+  isolation: isolate;
+}
+
+.whiteboard-editor .excalidraw .default-sidebar-trigger {
+  display: none;
+}
+
+/* stylelint-disable-next-line selector-class-pattern -- Defined by Excalidraw. */
+.excalidraw.excalidraw-modal-container .HelpDialog__header {
+  display: none;
+}
+
+.whiteboard-editor > .excalidraw::after {
+  position: absolute;
+  /* stylelint-disable-next-line custom-property-pattern -- Defined by Excalidraw. */
+  z-index: var(--zIndex-canvas);
+  inset: 0;
+  background-image: radial-gradient(
+    circle at center,
+    color-mix(in oklab, var(--foreground) 25%, var(--background)) 0.55px,
+    transparent 0.9px
+  );
+  background-size: 24px 24px;
+  content: "";
+  mix-blend-mode: darken;
+  pointer-events: none;
+}
+
+.dark .whiteboard-editor > .excalidraw::after {
+  mix-blend-mode: lighten;
+}
+
+/* stylelint-disable-next-line selector-class-pattern -- Defined by Excalidraw. */
+.whiteboard-editor[data-empty] .App-toolbar,
+.whiteboard-editor[data-empty] .mobile-misc-tools-container {
+  visibility: hidden;
+}
+
+.whiteboard-editor[data-empty] .excalidraw canvas.interactive {
+  pointer-events: none;
+}
+
+/* stylelint-disable-next-line selector-class-pattern -- Defined by Excalidraw. */
+.whiteboard-editor[data-empty][data-has-boards] footer.App-toolbar {
+  visibility: visible;
+}
+
+.whiteboard-editor .excalidraw .footer-center {
+  position: absolute;
+  inset-inline: min(14rem, 33%);
+  inset-block-end: 0;
+  justify-content: center;
+  width: auto;
+  margin-inline-end: 0;
+}
+
+.whiteboard-compact-controls {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 3rem;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.whiteboard-compact-controls > * {
+  /* stylelint-disable-next-line custom-property-pattern -- Defined by Excalidraw. */
+  pointer-events: var(--ui-pointerEvents);
+}
+
+[data-slot="app-layout"]:has([data-whiteboard-fullscreen]) {
+  > aside {
+    display: none;
+  }
+
+  > [data-slot="app-content"],
+  [data-slot="app-page"] {
+    padding: 0;
+    border-radius: 0;
+  }
+}
+
+.whiteboard-editor[data-whiteboard-fullscreen] {
+  border-radius: 0;
+}
+
+.whiteboard-fullscreen-slot {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-self: center;
+}
+
+.whiteboard-editor > .whiteboard-fullscreen-slot {
+  position: absolute;
+  z-index: 10;
+  inset-block-start: 1rem;
+  inset-inline-end: 1rem;
+  border-radius: var(--radius);
+  background-color: var(--card);
+  box-shadow:
+    inset 0 0 0 1px var(--border),
+    var(--shadow-sm);
+}

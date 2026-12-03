@@ -22,6 +22,9 @@ use crate::{
     model_config::ModelClient,
 };
 
+pub mod scan;
+pub mod wallpaper;
+
 const GALLERY_FOLDER: &str = "image-gallery";
 const GALLERY_DIRECTORY_KEY: &str = "galleryDirectory";
 const UPLOAD_FILE_PREFIX: &str = "arrodes-upload-";
@@ -418,17 +421,21 @@ fn gallery_directory_entries(directory: &Path) -> io::Result<Vec<fs::DirEntry>> 
     fs::read_dir(directory)?.collect()
 }
 
+enum GalleryScope<'a> {
+    Directory(Option<&'a str>),
+    All,
+}
+
 fn read_gallery_contents(
     db: &Connection,
     root: PathBuf,
     is_default: bool,
-    requested_folder: Option<String>,
+    scope: GalleryScope<'_>,
 ) -> Result<GalleryImageList, String> {
     let entries = fs::read_dir(&root)
         .map_err(|error| format!("无法读取画廊目录，请在配置项中检查存储位置。{error}"))?;
     let mut folders = Vec::new();
     let mut root_entries = Vec::new();
-    let mut subdirectories = Vec::new();
     for entry in entries {
         let entry = entry.map_err(|error| format!("无法读取画廊目录内容。{error}"))?;
         if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
@@ -437,9 +444,8 @@ fn read_gallery_contents(
                 folders.push(GalleryFolder {
                     name,
                     color: read_folder_color(&directory),
-                    directory: directory.clone(),
+                    directory,
                 });
-                subdirectories.push(directory);
             }
         } else {
             root_entries.push(entry);
@@ -447,13 +453,16 @@ fn read_gallery_contents(
     }
     folders.sort_by(|a, b| a.name.cmp(&b.name));
 
-    let folder = requested_folder.filter(|name| {
-        folders
-            .binary_search_by(|folder| folder.name.cmp(name))
-            .is_ok()
-    });
+    let folder = match scope {
+        GalleryScope::Directory(name) => name.filter(|name| {
+            folders
+                .binary_search_by(|folder| folder.name.as_str().cmp(name))
+                .is_ok()
+        }),
+        GalleryScope::All => None,
+    };
     let mut files = Vec::new();
-    let directory = if let Some(name) = &folder {
+    let directory = if let Some(name) = folder {
         let directory = gallery_subdirectory(&root, name)?;
         let entries = gallery_directory_entries(&directory)
             .map_err(|error| format!("无法读取「{name}」文件夹。{error}"))?;
@@ -461,6 +470,14 @@ fn read_gallery_contents(
         directory
     } else {
         append_gallery_images(db, &root, root_entries, is_default, &mut files)?;
+        root.clone()
+    };
+
+    if matches!(scope, GalleryScope::All) {
+        let mut subdirectories: Vec<_> = folders
+            .iter()
+            .map(|folder| folder.directory.clone())
+            .collect();
         while let Some(directory) = subdirectories.pop() {
             if !is_gallery_descendant(&root, &directory) {
                 continue;
@@ -478,15 +495,14 @@ fn read_gallery_contents(
             );
             append_gallery_images(db, &directory, entries, false, &mut files)?;
         }
-        root.clone()
-    };
+    }
 
     Ok(GalleryImageList {
         directory,
         root_directory: root,
         is_default: is_default && folder.is_none(),
         folders,
-        folder,
+        folder: folder.map(str::to_owned),
         files,
     })
 }
@@ -499,7 +515,11 @@ pub async fn list_gallery_images(
     require_main_window(&window)?;
     let app = window.app_handle();
     let contents = with_storage(app, |paths| {
-        read_active_gallery(&paths, paths.load()?, folder)
+        read_active_gallery(
+            &paths,
+            paths.load()?,
+            GalleryScope::Directory(folder.as_deref()),
+        )
     })?;
 
     let scope = app.asset_protocol_scope();
@@ -509,6 +529,12 @@ pub async fn list_gallery_images(
             .map_err(|error| error.to_string())?;
     }
     Ok(contents)
+}
+
+pub(crate) fn workspace_gallery(app: &AppHandle) -> Result<Vec<GalleryImageFile>, String> {
+    with_storage(app, |paths| {
+        read_active_gallery(&paths, paths.load()?, GalleryScope::All).map(|contents| contents.files)
+    })
 }
 
 fn is_legacy_example(image: &GalleryImageFile) -> bool {
@@ -532,11 +558,11 @@ fn is_legacy_example(image: &GalleryImageFile) -> bool {
 fn read_active_gallery(
     paths: &StoragePaths,
     root: PathBuf,
-    folder: Option<String>,
+    scope: GalleryScope<'_>,
 ) -> Result<GalleryImageList, String> {
     let is_default = root == paths.default_directory;
     let db = database::open(&paths.app_data_dir)?;
-    let mut contents = read_gallery_contents(&db, root, is_default, folder)?;
+    let mut contents = read_gallery_contents(&db, root, is_default, scope)?;
     if is_default {
         contents.files.retain(|image| !is_legacy_example(image));
     } else if contents.folder.is_none() {
@@ -645,12 +671,16 @@ fn link_or_copy_photo(source: &Path, destination: &Path) -> io::Result<()> {
         }
     }
 
+    copy_photo(source, destination)
+}
+
+fn copy_photo(source: &Path, destination: &Path) -> io::Result<()> {
     let mut input = fs::File::open(source)?;
     let metadata = input.metadata()?;
     let mut temp = NamedTempFile::new_in(destination.parent().ok_or(io::ErrorKind::InvalidInput)?)?;
     let copied = io::copy(&mut input, &mut temp)?;
     if copied != metadata.len() || input.metadata()?.modified()? != metadata.modified()? {
-        return Err(io::Error::other("图片在移动过程中已修改，请重试。"));
+        return Err(io::Error::other("图片在传输过程中已修改，请重试。"));
     }
     temp.as_file().set_modified(metadata.modified()?)?;
     temp.as_file().set_permissions(metadata.permissions())?;
@@ -686,7 +716,7 @@ fn validate_gallery_source(
         .ok_or("图片已不存在或无法读取。")?;
     let in_gallery = is_gallery_descendant(root, directory);
     if !(in_gallery || directory == default_root && database::is_uploaded_image(db, source)?) {
-        return Err("只能移动当前画廊中的图片。".into());
+        return Err("只能操作当前画廊中的图片。".into());
     }
     Ok(metadata)
 }
@@ -766,6 +796,75 @@ pub async fn move_gallery_image(
             folder.as_deref(),
             None,
         )
+    })
+}
+
+#[derive(Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GalleryDeleteReport {
+    deleted: Vec<PathBuf>,
+    hide_only: Vec<PathBuf>,
+    failures: Vec<GalleryDeleteFailure>,
+}
+
+#[derive(Serialize)]
+struct GalleryDeleteFailure {
+    path: PathBuf,
+    message: String,
+}
+
+fn delete_gallery_files(
+    paths: &StoragePaths,
+    root: &Path,
+    sources: HashSet<PathBuf>,
+) -> Result<GalleryDeleteReport, String> {
+    let mut db = database::open(&paths.app_data_dir)?;
+    let app_data = dunce::canonicalize(&paths.app_data_dir)
+        .map_err(|error| format!("无法访问应用数据目录。{error}"))?;
+    let mut report = GalleryDeleteReport::default();
+    for source in sources {
+        let result = (|| {
+            validate_gallery_source(&db, root, &paths.default_directory, &source)?;
+            let resolved = dunce::canonicalize(&source)
+                .map_err(|error| format!("无法访问图片文件。{error}"))?;
+            if !resolved.starts_with(&app_data) {
+                report.hide_only.push(source.clone());
+                return Ok(());
+            }
+
+            let transaction = db
+                .transaction_with_behavior(TransactionBehavior::Immediate)
+                .map_err(database::db_error)?;
+            database::delete_gallery_image(&transaction, &source)?;
+            fs::remove_file(resolved).map_err(|error| format!("无法删除图片文件。{error}"))?;
+            report.deleted.push(source.clone());
+            transaction
+                .commit()
+                .map_err(|error| format!("图片文件已删除，但无法更新画廊索引。{error}"))
+        })();
+        if let Err(message) = result {
+            report.failures.push(GalleryDeleteFailure {
+                path: source,
+                message,
+            });
+        }
+    }
+    Ok(report)
+}
+
+#[tauri::command]
+pub async fn delete_gallery_images(
+    window: WebviewWindow,
+    root_directory: PathBuf,
+    paths: HashSet<PathBuf>,
+) -> Result<GalleryDeleteReport, String> {
+    require_main_window(&window)?;
+    with_storage(window.app_handle(), |storage| {
+        let root = storage.load()?;
+        if root != root_directory {
+            return Err("画廊存储目录已变更，请刷新后重试。".into());
+        }
+        delete_gallery_files(&storage, &root, paths)
     })
 }
 
@@ -996,7 +1095,11 @@ pub async fn analyze_gallery_folder(
     let app = window.app_handle();
     let (root, listing) = with_storage(app, |paths| {
         let root = paths.load()?;
-        let listing = read_active_gallery(&paths, root.clone(), request.folder.clone())?;
+        let listing = read_active_gallery(
+            &paths,
+            root.clone(),
+            GalleryScope::Directory(request.folder.as_deref()),
+        )?;
         if listing.folder != request.folder || listing.directory != request.directory {
             return Err("画廊目录已变更，请刷新后重试。".into());
         }
@@ -1336,7 +1439,7 @@ fn save_uploaded_analysis(
 fn save_upload(paths: &StoragePaths, path: &Path) -> Result<UploadRecord, String> {
     let file = fs::metadata(path).map_err(|error| format!("读取文件失败。{error}"))?;
     if !file.is_file() || !path.is_absolute() {
-        return Err("请选择单个文件。".into());
+        return Err("请选择普通文件。".into());
     }
     let filename = path
         .file_name()
@@ -1421,6 +1524,86 @@ mod tests {
     }
 
     #[test]
+    fn deletes_indexed_app_data_images_including_subfolders() {
+        let temp = tempfile::tempdir().unwrap();
+        let paths = storage_paths(temp.path());
+        let root = paths.load().unwrap();
+        let nested = root.join("album");
+        fs::create_dir(&nested).unwrap();
+        let first = root.join("photo.webp");
+        let second = nested.join("photo.webp");
+        let other = nested.join("other.webp");
+        for file in [&first, &second, &other] {
+            fs::write(file, TEST_WEBP).unwrap();
+        }
+        let outside_gallery = paths.app_data_dir.join("other.webp");
+        fs::write(&outside_gallery, TEST_WEBP).unwrap();
+        read_active_gallery(&paths, root.clone(), GalleryScope::Directory(None)).unwrap();
+        read_active_gallery(&paths, root.clone(), GalleryScope::Directory(Some("album"))).unwrap();
+
+        let report = delete_gallery_files(
+            &paths,
+            &root,
+            HashSet::from([first.clone(), second.clone(), outside_gallery.clone()]),
+        )
+        .unwrap();
+
+        assert_eq!(
+            report.deleted.into_iter().collect::<HashSet<_>>(),
+            HashSet::from([first.clone(), second.clone()])
+        );
+        assert!(report.hide_only.is_empty());
+        assert_eq!(report.failures.len(), 1);
+        assert_eq!(report.failures[0].path, outside_gallery);
+        assert!(!first.exists());
+        assert!(!second.exists());
+        assert!(outside_gallery.is_file());
+        let db = database::open(&paths.app_data_dir).unwrap();
+        assert!(database::indexed_files(&db, &root).unwrap().is_empty());
+        assert_eq!(
+            database::indexed_files(&db, &nested)
+                .unwrap()
+                .into_keys()
+                .collect::<Vec<_>>(),
+            [other]
+        );
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn deletes_app_data_upload_but_keeps_external_gallery_file_and_upload_source() {
+        let temp = tempfile::tempdir().unwrap();
+        let paths = storage_paths(temp.path());
+        paths.load().unwrap();
+        let root = prepare_selected_directory(temp.path(), &paths.default_directory).unwrap();
+        let original = root.join("original.webp");
+        fs::write(&original, TEST_WEBP).unwrap();
+        let upload = save_upload(&paths, &original).unwrap();
+        let copy = upload.image_path.unwrap();
+        paths.save(&root).unwrap();
+        read_active_gallery(&paths, root.clone(), GalleryScope::Directory(None)).unwrap();
+
+        let report = delete_gallery_files(
+            &paths,
+            &root,
+            HashSet::from([original.clone(), copy.clone()]),
+        )
+        .unwrap();
+
+        assert_eq!(report.deleted, [copy.clone()]);
+        assert_eq!(report.hide_only, [original.clone()]);
+        assert!(report.failures.is_empty());
+        assert!(!copy.exists());
+        assert_eq!(fs::read(&original).unwrap(), TEST_WEBP);
+        let db = database::open(&paths.app_data_dir).unwrap();
+        assert!(database::uploaded_image_path(&db, upload.id).is_err());
+        assert_eq!(
+            database::list_images(&db, &root, false).unwrap()[0].path,
+            original
+        );
+    }
+
+    #[test]
     fn switches_directories_without_changing_existing_images() {
         let root = tempfile::tempdir().unwrap();
         let paths = storage_paths(root.path());
@@ -1453,7 +1636,9 @@ mod tests {
         paths.save(&selected).unwrap();
         assert_eq!(storage_paths(root.path()).load().unwrap(), selected);
         let db = database::open(&paths.app_data_dir).unwrap();
-        let contents = read_gallery_contents(&db, selected.clone(), false, None).unwrap();
+        let contents =
+            read_gallery_contents(&db, selected.clone(), false, GalleryScope::Directory(None))
+                .unwrap();
         let image = &contents.files[0];
         assert_eq!(image.filename, "photo.webp");
         assert!(image.width > 0 && image.height > 0);
@@ -1467,7 +1652,12 @@ mod tests {
                 .unwrap(),
             Some(models)
         );
-        let listing = read_active_gallery(&paths, paths.default_directory.clone(), None).unwrap();
+        let listing = read_active_gallery(
+            &paths,
+            paths.default_directory.clone(),
+            GalleryScope::Directory(None),
+        )
+        .unwrap();
         assert_eq!(listing.files.len(), 1);
         assert_eq!(listing.files[0].path, original);
         assert_eq!(fs::read(&original).unwrap(), TEST_WEBP);
@@ -1490,7 +1680,7 @@ mod tests {
     }
 
     #[test]
-    fn lists_all_images_from_root_and_direct_images_from_a_selected_folder() {
+    fn lists_only_direct_images_in_gallery_views_and_all_images_for_workspace_search() {
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path().join(GALLERY_FOLDER);
         fs::create_dir(&root).unwrap();
@@ -1509,7 +1699,8 @@ mod tests {
         fs::write(nested.join(image), bytes).unwrap();
 
         let mut db = database::open(temp.path()).unwrap();
-        let top = read_gallery_contents(&db, root.clone(), true, None).unwrap();
+        let top =
+            read_gallery_contents(&db, root.clone(), true, GalleryScope::Directory(None)).unwrap();
         let folders: Vec<_> = top
             .folders
             .iter()
@@ -1517,29 +1708,45 @@ mod tests {
             .collect();
         assert_eq!(folders, [("旅行", Some("#D45E87")), ("空文件夹", None)]);
         assert!(top.is_default);
-        let paths: HashSet<_> = top.files.iter().map(|file| file.path.clone()).collect();
+        assert_eq!(top.files.len(), 1);
+        assert_eq!(top.files[0].path, root.join(image));
+
+        let all = read_gallery_contents(&db, root.clone(), true, GalleryScope::All).unwrap();
+        let paths: HashSet<_> = all.files.iter().map(|file| file.path.clone()).collect();
         assert_eq!(
             paths,
             HashSet::from([root.join(image), folder.join(image), nested.join(image)])
         );
         assert!(
-            top.files
+            all.files
                 .iter()
                 .all(|file| file.path.parent() == Some(file.directory.as_path()))
         );
 
-        let contents = read_gallery_contents(&db, root.clone(), true, Some(name.clone())).unwrap();
+        let contents = read_gallery_contents(
+            &db,
+            root.clone(),
+            true,
+            GalleryScope::Directory(Some(&name)),
+        )
+        .unwrap();
         assert_eq!(contents.folder, Some(name));
         assert_eq!(contents.directory, folder);
         assert!(!contents.is_default);
         assert_eq!(contents.files.len(), 1);
         assert_eq!(contents.files[0].path, folder.join(image));
 
-        let missing =
-            read_gallery_contents(&db, root.clone(), true, Some("已删除".into())).unwrap();
+        let missing = read_gallery_contents(
+            &db,
+            root.clone(),
+            true,
+            GalleryScope::Directory(Some("已删除")),
+        )
+        .unwrap();
         assert_eq!(missing.folder, None);
         assert!(missing.is_default);
-        assert_eq!(missing.files.len(), 3);
+        assert_eq!(missing.files.len(), 1);
+        assert_eq!(missing.files[0].path, root.join(image));
 
         move_gallery_file(
             &mut db,
@@ -1550,13 +1757,19 @@ mod tests {
             None,
         )
         .unwrap();
-        let top = read_gallery_contents(&db, root.clone(), true, None).unwrap();
-        assert_eq!(top.files.len(), 3);
-        assert!(
-            top.files
-                .iter()
-                .any(|file| file.path == root.join("空文件夹").join(image))
-        );
+        let top =
+            read_gallery_contents(&db, root.clone(), true, GalleryScope::Directory(None)).unwrap();
+        assert_eq!(top.files.len(), 1);
+        assert_eq!(top.files[0].path, root.join(image));
+        let destination = read_gallery_contents(
+            &db,
+            root.clone(),
+            true,
+            GalleryScope::Directory(Some("空文件夹")),
+        )
+        .unwrap();
+        assert_eq!(destination.files.len(), 1);
+        assert_eq!(destination.files[0].path, root.join("空文件夹").join(image));
     }
 
     #[test]
@@ -1570,7 +1783,13 @@ mod tests {
         assert!(!temp.path().join("escaped").exists());
         let name = create_gallery_subdirectory(&root, "照片 Café", None).unwrap();
         let db = database::open(temp.path()).unwrap();
-        let contents = read_gallery_contents(&db, root.clone(), false, Some(name.clone())).unwrap();
+        let contents = read_gallery_contents(
+            &db,
+            root.clone(),
+            false,
+            GalleryScope::Directory(Some(&name)),
+        )
+        .unwrap();
         assert_eq!(contents.folder, Some(name.clone()));
         assert!(create_gallery_subdirectory(&root, &name, Some("#FF0000")).is_err());
         assert!(root.join(name).is_dir());
@@ -1612,8 +1831,14 @@ mod tests {
         serde_json::to_writer(fs::File::create(&tag_file).unwrap(), &legacy).unwrap();
 
         let db = database::open(&paths.app_data_dir).unwrap();
-        read_gallery_contents(&db, root.clone(), true, None).unwrap();
-        read_gallery_contents(&db, root.clone(), true, Some("旅行".into())).unwrap();
+        read_gallery_contents(&db, root.clone(), true, GalleryScope::Directory(None)).unwrap();
+        read_gallery_contents(
+            &db,
+            root.clone(),
+            true,
+            GalleryScope::Directory(Some("旅行")),
+        )
+        .unwrap();
         assert!(database::photo_tags(&db, &photo).unwrap().is_empty());
         assert_eq!(
             database::photo_tags(&db, &nested).unwrap(),
@@ -1625,7 +1850,7 @@ mod tests {
         drop(db);
 
         let db = database::open(&paths.app_data_dir).unwrap();
-        read_gallery_contents(&db, root, true, Some("旅行".into())).unwrap();
+        read_gallery_contents(&db, root, true, GalleryScope::Directory(Some("旅行"))).unwrap();
         assert!(database::photo_tags(&db, &nested).unwrap().is_empty());
         assert_eq!(database::photo_tags(&db, &photo).unwrap(), [tag("#db479a")]);
         assert_eq!(read_photo_tags(&tag_file).unwrap(), legacy);
@@ -1647,7 +1872,7 @@ mod tests {
         }];
         fs::write(&source, bytes).unwrap();
         let mut db = database::open(temp.path()).unwrap();
-        read_gallery_contents(&db, root.clone(), true, None).unwrap();
+        read_gallery_contents(&db, root.clone(), true, GalleryScope::Directory(None)).unwrap();
         database::set_photo_tags(&db, &source, &tags).unwrap();
         let histogram = database::photo_histogram(&db, &source).unwrap().unwrap();
 
@@ -1682,15 +1907,25 @@ mod tests {
                 .unwrap(),
             histogram
         );
-        let top = read_gallery_contents(&db, root.clone(), true, None).unwrap();
-        assert_eq!(top.files.len(), 1);
-        assert_eq!(top.files[0].path, destination);
-        let listing = read_gallery_contents(&db, root.clone(), true, Some("旅行".into())).unwrap();
+        let top =
+            read_gallery_contents(&db, root.clone(), true, GalleryScope::Directory(None)).unwrap();
+        assert!(top.files.is_empty());
+        let listing = read_gallery_contents(
+            &db,
+            root.clone(),
+            true,
+            GalleryScope::Directory(Some("旅行")),
+        )
+        .unwrap();
         assert_eq!(listing.files[0].path, destination);
 
         move_gallery_file(&mut db, &root, &root, &destination, None, None).unwrap();
         assert!(!destination.exists());
         assert_eq!(database::photo_tags(&db, &source).unwrap(), tags);
+        let top =
+            read_gallery_contents(&db, root.clone(), true, GalleryScope::Directory(None)).unwrap();
+        assert_eq!(top.files.len(), 1);
+        assert_eq!(top.files[0].path, source);
     }
 
     #[cfg(target_os = "macos")]
@@ -1736,7 +1971,7 @@ mod tests {
 
         let custom = temp.path().join("custom");
         fs::create_dir(&custom).unwrap();
-        let listing = read_active_gallery(&paths, custom, None).unwrap();
+        let listing = read_active_gallery(&paths, custom, GalleryScope::Directory(None)).unwrap();
         let listed = listing
             .files
             .iter()
@@ -1771,7 +2006,7 @@ mod tests {
         let original = include_bytes!("../tests/fixtures/capture-metadata.heic");
         fs::write(&photo, original).unwrap();
         let archived = save_upload(&paths, &photo).unwrap().image_path.unwrap();
-        let top = read_active_gallery(&paths, root.clone(), None).unwrap();
+        let top = read_active_gallery(&paths, root.clone(), GalleryScope::Directory(None)).unwrap();
         assert_eq!(top.files.len(), 1);
         assert_eq!(top.files[0].path, archived);
         assert_eq!(top.files[0].directory, root);
@@ -1801,14 +2036,14 @@ mod tests {
                 .unwrap()
                 .is_empty()
         );
-        let top = read_active_gallery(&paths, root.clone(), None).unwrap();
-        assert_eq!(top.files.len(), 1);
-        assert_eq!(top.files[0].path, destination);
-        assert_eq!(top.files[0].directory, folder);
+        let top = read_active_gallery(&paths, root.clone(), GalleryScope::Directory(None)).unwrap();
+        assert!(top.files.is_empty());
 
-        let listing = read_gallery_contents(&db, root, false, Some("旅行".into())).unwrap();
+        let listing =
+            read_gallery_contents(&db, root, false, GalleryScope::Directory(Some("旅行"))).unwrap();
         let image = &listing.files[0];
         assert_eq!(image.path, destination);
+        assert_eq!(image.directory, folder);
         assert_eq!(image.filename, "照片.heic");
         assert!(image.uploaded);
         assert_eq!(fs::read(&destination).unwrap(), original);
@@ -1832,7 +2067,7 @@ mod tests {
         let destination = folder.join(filename);
         fs::write(&source, bytes).unwrap();
         let mut db = database::open(temp.path()).unwrap();
-        read_gallery_contents(&db, root.clone(), true, None).unwrap();
+        read_gallery_contents(&db, root.clone(), true, GalleryScope::Directory(None)).unwrap();
         let manual = PhotoTag {
             name: "旅行".into(),
             color: "#db479a".into(),
@@ -1913,7 +2148,7 @@ mod tests {
         fs::write(&first, first_bytes).unwrap();
         fs::write(&second, second_bytes).unwrap();
         let mut db = database::open(temp.path()).unwrap();
-        read_gallery_contents(&db, root.clone(), true, None).unwrap();
+        read_gallery_contents(&db, root.clone(), true, GalleryScope::Directory(None)).unwrap();
         let changes = [&first, &second].map(|path| GalleryAnalysisChange {
             path: path.clone(),
             revision: ImageRevision::from(&fs::metadata(path).unwrap()),
@@ -2028,8 +2263,13 @@ mod tests {
             .default_directory
             .join(format!("{UPLOAD_FILE_PREFIX}orphan.webp"));
         fs::write(&orphan, TEST_WEBP).unwrap();
-        let listing =
-            read_gallery_contents(&db, paths.default_directory.clone(), true, None).unwrap();
+        let listing = read_gallery_contents(
+            &db,
+            paths.default_directory.clone(),
+            true,
+            GalleryScope::Directory(None),
+        )
+        .unwrap();
         let images = listing.files;
         assert_eq!(images.len(), 3);
         assert!(images.iter().all(|image| image.uploaded));

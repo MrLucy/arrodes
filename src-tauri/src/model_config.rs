@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 use tauri::{AppHandle, Manager, async_runtime::spawn_blocking};
 
 use crate::app_config::{AppConfig, config_path, with_storage_lock};
-use crate::database::{self, DailyTokenUsage};
+use crate::database::{self, DailyModelUsage, UsageScene};
 
 pub mod chat;
 
@@ -115,6 +115,16 @@ enum ModelKind {
     Chat,
     ImageGeneration,
     SpeechSynthesis,
+}
+
+impl ModelKind {
+    fn usage_kind(self) -> &'static str {
+        match self {
+            Self::Chat => "chat",
+            Self::ImageGeneration => "imageGeneration",
+            Self::SpeechSynthesis => "speechSynthesis",
+        }
+    }
 }
 
 impl ModelStore {
@@ -272,9 +282,9 @@ fn app_data_dir(app: &AppHandle) -> Result<PathBuf, String> {
 }
 
 #[tauri::command]
-pub async fn list_daily_token_usage(app: AppHandle) -> Result<Vec<DailyTokenUsage>, String> {
+pub async fn list_daily_model_usage(app: AppHandle) -> Result<Vec<DailyModelUsage>, String> {
     let directory = app_data_dir(&app)?;
-    spawn_blocking(move || database::recent_model_tokens(&database::open(&directory)?))
+    spawn_blocking(move || database::recent_model_usage(&database::open(&directory)?))
         .await
         .map_err(|error| format!("无法读取用量统计。{error}"))?
 }
@@ -347,7 +357,13 @@ async fn check_connection(
         ModelKind::ImageGeneration => 600,
         ModelKind::SpeechSynthesis => 60,
     };
-    let model = ModelClient::new(config, endpoint, Duration::from_secs(timeout), directory)?;
+    let model = ModelClient::new(
+        config,
+        endpoint,
+        Duration::from_secs(timeout),
+        directory,
+        UsageScene::ConnectionTest,
+    )?;
     match kind {
         ModelKind::Chat => model.test_chat().await,
         ModelKind::ImageGeneration => model.test_image_generation().await,
@@ -361,6 +377,7 @@ pub struct ModelClient {
     endpoint: Url,
     client: Client,
     app_data_dir: PathBuf,
+    usage_scene: UsageScene,
 }
 
 impl ModelClient {
@@ -369,6 +386,7 @@ impl ModelClient {
         endpoint: Url,
         timeout: Duration,
         app_data_dir: PathBuf,
+        usage_scene: UsageScene,
     ) -> Result<Self, String> {
         let client = Client::builder()
             .redirect(Policy::none())
@@ -380,6 +398,7 @@ impl ModelClient {
             endpoint,
             client,
             app_data_dir,
+            usage_scene,
         })
     }
 
@@ -404,6 +423,7 @@ impl ModelClient {
             endpoint,
             Duration::from_secs(60),
             app_data_dir(app)?,
+            UsageScene::Gallery,
         )
     }
 
@@ -447,6 +467,7 @@ impl ModelClient {
             endpoint,
             Duration::from_secs(600),
             app_data_dir(app)?,
+            UsageScene::Podcast,
         )
     }
 
@@ -477,6 +498,7 @@ impl ModelClient {
             endpoint,
             Duration::from_secs(timeout),
             app_data_dir(app)?,
+            UsageScene::Podcast,
         )
     }
 
@@ -661,7 +683,7 @@ impl ModelClient {
                     && url.password().is_none()
             })
             .ok_or("百炼未返回有效的音频地址。")?;
-        self.record_usage(&reply["usage"]).await;
+        self.record_usage(&reply["usage"], 0).await;
         Ok(audio_url)
     }
 
@@ -694,19 +716,16 @@ impl ModelClient {
         Ok(bytes)
     }
 
-    async fn record_usage(&self, usage: &Value) {
-        if let Some(tokens) = self.config.protocol.total_tokens(usage) {
-            let directory = self.app_data_dir.clone();
-            let saved = spawn_blocking(move || {
-                database::record_model_tokens(&database::open(&directory)?, tokens)
-            })
-            .await;
-            match saved {
-                Ok(Ok(())) => {}
-                Ok(Err(error)) => eprintln!("无法保存模型用量。{error}"),
-                Err(error) => eprintln!("无法保存模型用量。{error}"),
-            }
-        }
+    async fn record_usage(&self, usage: &Value, images: i64) {
+        database::save_model_usage(
+            self.app_data_dir.clone(),
+            self.usage_scene,
+            self.config.kind.usage_kind(),
+            self.config.model_name.clone(),
+            self.config.protocol.total_tokens(usage),
+            images,
+        )
+        .await;
     }
 
     async fn test_image_generation(&self) -> Result<(), String> {
@@ -737,7 +756,25 @@ impl ModelClient {
             .send()
             .await
             .map_err(network_error)?;
-        model_reply(response).await
+        let reply = model_reply(response).await?;
+        let usage = &reply["usage"];
+        let images = ["output_image_count", "image_count"]
+            .into_iter()
+            .find_map(|key| usage[key].as_i64().filter(|&count| count >= 0))
+            .unwrap_or_else(|| {
+                reply["data"].as_array().map_or(0, |results| {
+                    results
+                        .iter()
+                        .filter(|result| {
+                            ["b64_json", "url"].iter().any(|key| {
+                                result[*key].as_str().is_some_and(|image| !image.is_empty())
+                            })
+                        })
+                        .count() as i64
+                })
+            });
+        self.record_usage(usage, images).await;
+        Ok(reply)
     }
 
     pub(crate) async fn generate_png(
@@ -826,7 +863,7 @@ impl ModelClient {
             response = request.json(&body).send().await.map_err(network_error)?;
         }
         let reply = model_reply(response).await?;
-        self.record_usage(&reply["usage"]).await;
+        self.record_usage(&reply["usage"], 0).await;
         Ok(reply)
     }
 }
@@ -973,7 +1010,10 @@ mod tests {
                 (
                     "512x512",
                     "url",
-                    json!({"data":[{"url":"https://example.com/test.png"}]}),
+                    json!({
+                        "data": [{"url": "https://example.com/test.png"}],
+                        "usage": {"input_image_count": 0, "image_count": 1}
+                    }),
                 ),
                 ("1024x512", "b64_json", json!({"data":[{"b64_json":COVER}]})),
             ] {
@@ -1036,6 +1076,7 @@ mod tests {
             endpoint.clone(),
             Duration::from_secs(2),
             storage.path().to_owned(),
+            UsageScene::Podcast,
         )
         .unwrap();
         tauri::async_runtime::block_on(check_connection(
@@ -1053,6 +1094,19 @@ mod tests {
             Ok(image::ImageFormat::Png)
         ));
         server.join().unwrap();
+        let db = database::open(storage.path()).unwrap();
+        let days = database::recent_model_usage(&db).unwrap();
+        let entries = &days.last().unwrap().entries;
+        assert_eq!(entries.len(), 2);
+        assert_eq!(entries[0].scene, "connectionTest");
+        assert_eq!(entries[1].scene, "podcast");
+        assert!(entries.iter().all(|entry| {
+            entry.kind == "imageGeneration"
+                && entry.model == "qwen-image-3.0"
+                && entry.tokens == 0
+                && entry.requests == 1
+                && entry.images == 1
+        }));
     }
 
     #[test]
@@ -1127,8 +1181,14 @@ mod tests {
         tauri::async_runtime::block_on(check_connection(config, endpoint, directory.clone()))
             .unwrap();
         server.join().unwrap();
-        let usage = database::recent_model_tokens(&database::open(&directory).unwrap()).unwrap();
-        assert_eq!(usage.iter().map(|entry| entry.tokens).sum::<i64>(), 27);
+        let db = database::open(&directory).unwrap();
+        let days = database::recent_model_usage(&db).unwrap();
+        let entries = &days.last().unwrap().entries;
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].scene, "connectionTest");
+        assert_eq!(entries[0].kind, "speechSynthesis");
+        assert_eq!(entries[0].tokens, 27);
+        assert_eq!(entries[0].requests, 1);
     }
 
     #[test]
@@ -1213,6 +1273,7 @@ mod tests {
             endpoint,
             Duration::from_secs(2),
             directory.path().to_owned(),
+            UsageScene::Podcast,
         )
         .unwrap();
         let audio = tauri::async_runtime::block_on(model.synthesize_wav(
@@ -1333,6 +1394,7 @@ mod tests {
                     endpoint,
                     Duration::from_secs(2),
                     storage.path().to_owned(),
+                    UsageScene::Gallery,
                 )
                 .unwrap();
                 assert_eq!(
@@ -1348,16 +1410,40 @@ mod tests {
             let db = database::open(storage.path()).unwrap();
             db.execute(
                 "INSERT INTO daily_token_usage (day, tokens)
-                 VALUES (date('now', 'localtime', '-1 day'), 55),
+                 VALUES (date('now', 'localtime'), 13),
+                        (date('now', 'localtime', '-1 day'), 55),
                         (date('now', 'localtime', '-30 days'), 900)",
                 [],
             )
             .unwrap();
-            let days = database::recent_model_tokens(&db).unwrap();
+            // A second call with no reported tokens still increments the same series.
+            database::record_model_usage(&db, UsageScene::Gallery, "chat", "local-model", None, 0)
+                .unwrap();
+            let days = database::recent_model_usage(&db).unwrap();
             assert_eq!(days.len(), 30);
-            assert!(days[..28].iter().all(|day| day.tokens == 0));
-            assert_eq!(days[28].tokens, 55);
-            assert_eq!(days[29].tokens, expected_tokens);
+            assert!(
+                days[..28]
+                    .iter()
+                    .all(|day| day.legacy_tokens == 0 && day.entries.is_empty())
+            );
+            assert_eq!(days[28].legacy_tokens, 55);
+            assert!(days[28].entries.is_empty());
+            assert_eq!(days[29].legacy_tokens, 13);
+            let entries = &days[29].entries;
+            assert_eq!(entries.len(), 2);
+            assert_eq!(entries[0].scene, "connectionTest");
+            assert_eq!(entries[0].requests, 1);
+            assert_eq!(entries[1].scene, "gallery");
+            assert_eq!(entries[1].requests, 2);
+            assert!(
+                entries
+                    .iter()
+                    .all(|entry| entry.model == "local-model" && entry.kind == "chat")
+            );
+            assert_eq!(
+                entries.iter().map(|entry| entry.tokens).sum::<i64>(),
+                expected_tokens
+            );
         }
     }
 }

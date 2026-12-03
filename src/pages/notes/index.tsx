@@ -1,15 +1,8 @@
 import "./notes.css";
 
 import type { Editor } from "@tiptap/react";
-import { Plus, Podcast, Search, Sparkles, X } from "lucide-react";
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { Plus, Podcast, Sparkles } from "lucide-react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -21,11 +14,22 @@ import {
   formatNoteTime,
   type Note,
   type NoteDraft,
+  type NoteFolder,
   type NoteSummary,
-  summarize,
   toSummary,
 } from "./note";
-import { createNote, getNote, listNotes, saveNote } from "./notes-api";
+import {
+  createNote,
+  createNoteFolder,
+  deleteNote,
+  deleteNoteFolder,
+  getNote,
+  listNoteFolders,
+  listNotes,
+  moveNoteToFolder,
+  saveNote,
+} from "./notes-api";
+import { NotesSidebar } from "./notes-sidebar";
 import { NotePodcastPanel } from "./podcast-panel";
 
 const SAVE_DELAY = 700;
@@ -48,8 +52,8 @@ const statusLabels: Record<SaveStatus, string> = {
 export function NotesPage() {
   const [panelView, setPanelView] = useState<PanelView | null>(null);
   const podcastButtonRef = useRef<HTMLButtonElement>(null);
-  const [query, setQuery] = useState("");
   const [notes, setNotes] = useState<NoteSummary[]>([]);
+  const [folders, setFolders] = useState<NoteFolder[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [note, setNote] = useState<Note | null>(null);
   const [editor, setEditor] = useState<Editor | null>(null);
@@ -58,8 +62,8 @@ export function NotesPage() {
   const [error, setError] = useState("");
   const [loadingList, setLoadingList] = useState(true);
   const [creating, setCreating] = useState(false);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
   const panelId = useId();
-  const searchInput = useRef<HTMLInputElement>(null);
   const panelOpen = panelView !== null;
 
   const dirty =
@@ -70,6 +74,7 @@ export function NotesPage() {
   const latestDraft = useRef(draft);
   const latestDirty = useRef(false);
   const saveTimer = useRef<number | undefined>(undefined);
+  const deletingNoteId = useRef<number | null>(null);
   const pendingSave = useRef<{ job: NoteDraft; result: Promise<void> } | null>(
     null,
   );
@@ -79,6 +84,8 @@ export function NotesPage() {
   }, [dirty, draft]);
 
   const persist = useCallback((job: NoteDraft) => {
+    if (deletingNoteId.current === job.id)
+      return Promise.reject(new Error("正在删除这条笔记。"));
     const pending = pendingSave.current;
     if (
       pending &&
@@ -93,8 +100,13 @@ export function NotesPage() {
       .then(async () => {
         try {
           const saved = await saveNote(job.id, job.title, job.content);
+          const summary = toSummary(saved);
           setNotes((rows) =>
-            rows.map((row) => (row.id === saved.id ? toSummary(saved) : row)),
+            rows.map((row) =>
+              row.id === saved.id
+                ? { ...summary, folderId: row.folderId }
+                : row,
+            ),
           );
           setNote((current) => (current?.id === saved.id ? saved : current));
           if (pendingSave.current?.result === result) setStatus("saved");
@@ -117,6 +129,7 @@ export function NotesPage() {
     const current = latestDraft.current;
     if (id !== selectedId || current?.id !== id)
       throw new Error("当前打开的笔记已切换。");
+    if (deletingNoteId.current === id) throw new Error("正在删除这条笔记。");
     window.clearTimeout(saveTimer.current);
     const next = { ...current, content, title: title ?? current.title };
     latestDraft.current = next;
@@ -127,10 +140,11 @@ export function NotesPage() {
 
   useEffect(() => {
     let cancelled = false;
-    listNotes()
-      .then((rows) => {
+    Promise.all([listNotes(), listNoteFolders()])
+      .then(([rows, directories]) => {
         if (cancelled) return;
         setNotes(rows);
+        setFolders(directories);
         setSelectedId(rows[0]?.id ?? null);
       })
       .catch((cause: unknown) => {
@@ -168,13 +182,13 @@ export function NotesPage() {
 
   // 输入停顿后自动保存；切走或关闭页面时把未落盘的改动补交。
   useEffect(() => {
-    if (!draft || !dirty) return;
+    if (!draft || !dirty || draft.id === deletingId) return;
     const timer = window.setTimeout(() => {
       void persist(draft).catch(() => {});
     }, SAVE_DELAY);
     saveTimer.current = timer;
     return () => window.clearTimeout(timer);
-  }, [dirty, draft, persist]);
+  }, [deletingId, dirty, draft, persist]);
 
   useEffect(
     () => () => {
@@ -185,35 +199,76 @@ export function NotesPage() {
     [persist],
   );
 
-  const visibleNotes = useMemo(() => {
-    const keyword = query.trim().toLowerCase();
-    if (!keyword) return notes;
-    return notes.filter(
-      (item) =>
-        item.title.toLowerCase().includes(keyword) ||
-        item.summary.toLowerCase().includes(keyword),
-    );
-  }, [notes, query]);
-
   async function selectNote(id: number) {
     if (id === selectedId) return;
     if (draft && dirty) await persist(draft).catch(() => {});
     setSelectedId(id);
   }
 
-  async function addNote() {
-    if (creating) return;
+  async function addNote(folderId: number | null = null) {
+    if (creating || loadingList) return false;
     setCreating(true);
     try {
       if (draft && dirty) await persist(draft).catch(() => {});
-      const created = await createNote();
+      const created = await createNote(folderId);
       setNotes((rows) => [toSummary(created), ...rows]);
       setSelectedId(created.id);
       setError("");
+      return true;
     } catch (cause) {
       setError(String(cause));
+      return false;
     } finally {
       setCreating(false);
+    }
+  }
+
+  async function addFolder(name: string, parentId: number | null) {
+    const folder = await createNoteFolder(name, parentId);
+    setFolders((rows) => [...rows, folder]);
+  }
+
+  async function removeFolder(id: number) {
+    await deleteNoteFolder(id);
+    setFolders((rows) => rows.filter((folder) => folder.id !== id));
+  }
+
+  async function moveNote(id: number, folderId: number | null) {
+    await moveNoteToFolder(id, folderId);
+    setNotes((rows) =>
+      rows.map((row) => (row.id === id ? { ...row, folderId } : row)),
+    );
+  }
+
+  async function removeNote(id: number) {
+    deletingNoteId.current = id;
+    setDeletingId(id);
+    try {
+      const current = latestDraft.current;
+      if (current?.id === id) {
+        window.clearTimeout(saveTimer.current);
+      } else if (current && latestDirty.current) {
+        await persist(current);
+      }
+      await pendingSave.current?.result.catch(() => {});
+      const warning = await deleteNote(id);
+      if (latestDraft.current?.id === id) {
+        latestDraft.current = null;
+        latestDirty.current = false;
+        setDraft(null);
+        setNote(null);
+        setStatus("idle");
+      }
+      setNotes((rows) => rows.filter((row) => row.id !== id));
+      setSelectedId((current) =>
+        current === id
+          ? (notes.find((row) => row.id !== id)?.id ?? null)
+          : current,
+      );
+      setError(warning ?? "");
+    } finally {
+      deletingNoteId.current = null;
+      setDeletingId(null);
     }
   }
 
@@ -230,39 +285,8 @@ export function NotesPage() {
         </h1>
 
         <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5">
-          <div className="notes-search flex h-7 w-40 min-w-0 items-center gap-1 rounded-lg border border-border bg-muted/25 pr-1 pl-2 text-muted-foreground focus-within:border-ring">
-            <Search
-              aria-hidden="true"
-              className="size-3.5 shrink-0 stroke-[1.5]"
-            />
-            <input
-              aria-label="搜索笔记"
-              className="notes-search-input min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="搜索笔记"
-              ref={searchInput}
-              type="search"
-              value={query}
-            />
-            {query && (
-              <Button
-                aria-label="清除搜索"
-                className="rounded-md text-muted-foreground [&_svg]:stroke-[1.5]"
-                onClick={() => {
-                  setQuery("");
-                  searchInput.current?.focus();
-                }}
-                size="icon-xs"
-                title="清除搜索"
-                variant="ghost"
-              >
-                <X aria-hidden="true" />
-              </Button>
-            )}
-          </div>
-
           <Button
-            disabled={creating}
+            disabled={creating || loadingList}
             onClick={() => void addNote()}
             size="sm"
             title="新建笔记"
@@ -313,35 +337,19 @@ export function NotesPage() {
       )}
 
       <div className="notes-workspace">
-        <aside aria-label="笔记列表" className="notes-list">
-          <ul aria-label="笔记条目" className="notes-list-items" role="list">
-            {visibleNotes.map((item) => (
-              <li key={item.id}>
-                <button
-                  className="notes-list-item"
-                  data-active={item.id === selectedId ? "true" : undefined}
-                  onClick={() => void selectNote(item.id)}
-                  type="button"
-                >
-                  <span className="notes-list-item-head">
-                    <span className="notes-list-item-title">{item.title}</span>
-                    <span className="notes-list-item-time">
-                      {formatNoteTime(item.updatedAt)}
-                    </span>
-                  </span>
-                  <span className="notes-list-item-snippet">
-                    {summarize(item)}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          {!loadingList && visibleNotes.length === 0 && (
-            <p className="notes-list-empty">
-              {query ? "没有匹配的笔记" : "还没有笔记"}
-            </p>
-          )}
-        </aside>
+        <NotesSidebar
+          creatingNote={creating}
+          folders={folders}
+          loading={loadingList}
+          notes={notes}
+          onCreateFolder={addFolder}
+          onCreateNote={addNote}
+          onDeleteFolder={removeFolder}
+          onDeleteNote={removeNote}
+          onMoveNote={moveNote}
+          onSelectNote={(id) => void selectNote(id)}
+          selectedId={selectedId}
+        />
 
         <section aria-label="笔记内容" className="notes-content">
           {draft && note && note.id === selectedId ? (
@@ -374,6 +382,7 @@ export function NotesPage() {
                 imageDirectory={note.imageDirectory}
                 initialContent={draft.content}
                 key={note.id}
+                noteId={note.id}
                 onChange={(content) =>
                   setDraft((current) =>
                     current?.id === note.id && current.content !== content

@@ -9,6 +9,7 @@ use tauri::{
 
 use crate::{
     app_config::{AppConfig, config_path, with_storage_lock},
+    database::{self, UsageScene},
     recording_audio::RecordingAudio,
 };
 
@@ -123,7 +124,14 @@ pub async fn transcribe_note_dictation(
     let mut start = 0;
     while start < audio.sample_count() {
         let end = audio.segment_end(start);
-        let text = transcribe(&client, &key, audio.segment_wav(start, end)?).await?;
+        let text = transcribe(
+            window.app_handle(),
+            UsageScene::Notes,
+            &client,
+            &key,
+            audio.segment_wav(start, end)?,
+        )
+        .await?;
         if !text.is_empty() {
             transcript.push(text);
         }
@@ -137,7 +145,13 @@ struct AsrResponse {
     text: String,
 }
 
-pub async fn transcribe(client: &Client, api_key: &str, wav: Vec<u8>) -> Result<String, String> {
+pub async fn transcribe(
+    app: &AppHandle,
+    scene: UsageScene,
+    client: &Client,
+    api_key: &str,
+    wav: Vec<u8>,
+) -> Result<String, String> {
     let file = multipart::Part::bytes(wav)
         .file_name("recording.wav")
         .mime_str("audio/wav")
@@ -157,11 +171,27 @@ pub async fn transcribe(client: &Client, api_key: &str, wav: Vec<u8>) -> Result<
             }
         })?;
     match response.status() {
-        StatusCode::OK => response
-            .json::<AsrResponse>()
-            .await
-            .map(|result| result.text.trim().to_owned())
-            .map_err(|_| "语音识别返回了无法读取的结果。".into()),
+        StatusCode::OK => {
+            let result = response
+                .json::<AsrResponse>()
+                .await
+                .map_err(|_| "语音识别返回了无法读取的结果。")?;
+            match app.path().app_data_dir() {
+                Ok(directory) => {
+                    database::save_model_usage(
+                        directory,
+                        scene,
+                        "speechRecognition",
+                        "DeepSeek ASR".into(),
+                        None,
+                        0,
+                    )
+                    .await;
+                }
+                Err(error) => eprintln!("无法保存模型用量。{error}"),
+            }
+            Ok(result.text.trim().to_owned())
+        }
         StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => {
             Err("语音识别验证失败，请检查 DeepSeek API Key。".into())
         }

@@ -676,6 +676,16 @@ async fn transcribe_speakers(
         None => {
             let task_id = qwen_asr::submit(client, config, Path::new(path)).await?;
             set_speaker_task(db, id, Some(&task_id))?;
+            if let Err(error) = database::record_model_usage(
+                db,
+                database::UsageScene::Recordings,
+                "speechRecognition",
+                qwen_asr::MODEL,
+                None,
+                0,
+            ) {
+                eprintln!("无法保存模型用量。{error}");
+            }
             tokio::time::sleep(SPEAKER_POLL_INTERVAL).await;
             task_id
         }
@@ -739,7 +749,14 @@ async fn transcribe_deepseek(
 
     while start < audio.sample_count() {
         let end = audio.segment_end(start);
-        let text = deepseek_asr::transcribe(client, &key, audio.segment_wav(start, end)?).await?;
+        let text = deepseek_asr::transcribe(
+            app,
+            database::UsageScene::Recordings,
+            client,
+            &key,
+            audio.segment_wav(start, end)?,
+        )
+        .await?;
         segments.push(TranscriptSegment {
             start_ms: audio.millis_at(start),
             end_ms: audio.millis_at(end),

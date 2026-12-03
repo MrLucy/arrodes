@@ -10,6 +10,8 @@ mod podcast;
 mod qwen_asr;
 mod recording_audio;
 mod recordings;
+mod whiteboards;
+mod workspace_history;
 
 use tauri::Manager;
 
@@ -19,6 +21,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .manage(app_config::StorageLock::default())
         .manage(gallery_storage::GalleryAnalysisLock::default())
+        .manage(gallery_storage::scan::GalleryScan::default())
         .manage(model_config::chat::NoteChatRequests::default())
         .manage(podcast::PodcastQueue::default())
         .manage(recordings::TranscriptionQueue::default())
@@ -55,6 +58,13 @@ pub fn run() {
             gallery_storage::list_gallery_images,
             gallery_storage::create_gallery_folder,
             gallery_storage::move_gallery_image,
+            gallery_storage::delete_gallery_images,
+            gallery_storage::wallpaper::set_gallery_wallpaper,
+            gallery_storage::scan::start_gallery_scan,
+            gallery_storage::scan::get_gallery_scan,
+            gallery_storage::scan::stop_gallery_scan,
+            gallery_storage::scan::get_gallery_scan_thumbnail,
+            gallery_storage::scan::import_gallery_scan,
             gallery_storage::analyze_gallery_folder,
             gallery_storage::apply_gallery_analysis,
             gallery_storage::get_gallery_photo_tags,
@@ -63,17 +73,30 @@ pub fn run() {
             gallery_storage::get_gallery_photo_capture_metadata,
             model_config::list_model_configs,
             model_config::chat::stream_note_chat,
+            model_config::chat::workspace::stream_workspace_chat,
+            workspace_history::save_workspace_turn,
+            workspace_history::list_workspace_conversations,
+            workspace_history::get_workspace_conversation,
             model_config::chat::complete_note_chat_edit,
             model_config::chat::stop_note_chat,
             model_config::save_model_config,
             model_config::delete_model_config,
             model_config::test_model_connection,
-            model_config::list_daily_token_usage,
+            model_config::list_daily_model_usage,
             notes::list_notes,
+            notes::list_note_folders,
+            notes::create_note_folder,
+            notes::delete_note_folder,
+            notes::move_note_to_folder,
             notes::get_note,
             notes::create_note,
             notes::save_note,
+            notes::delete_note,
             notes::save_note_image,
+            whiteboards::list_whiteboards,
+            whiteboards::get_whiteboard,
+            whiteboards::create_whiteboard,
+            whiteboards::save_whiteboard,
             podcast::get_note_podcast,
             podcast::start_note_podcast,
             notch_panel::set_notch_panel_visible,

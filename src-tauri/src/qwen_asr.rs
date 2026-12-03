@@ -11,7 +11,7 @@ use tauri::{AppHandle, Manager, WebviewWindow};
 use crate::app_config::{AppConfig, config_path, with_storage_lock};
 
 const CONFIG_KEY: &str = "qwenAsrConfig";
-const MODEL: &str = "qwen-audio-3.1-asr-flash-filetrans";
+pub(crate) const MODEL: &str = "qwen-audio-3.1-asr-flash-filetrans";
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 
 #[derive(Clone, Copy, Default, Deserialize, Serialize)]

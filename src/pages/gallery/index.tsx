@@ -4,6 +4,7 @@ import { listen } from "@tauri-apps/api/event";
 import {
   Ellipsis,
   Grid2X2,
+  HardDriveDownload,
   Images,
   LayoutPanelTop,
   Minus,
@@ -11,6 +12,7 @@ import {
   RefreshCw,
   Search,
   SquareCheckBig,
+  Trash2,
   X,
 } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -41,8 +43,10 @@ import {
   galleryTagOptions,
   queryGalleryPhotos,
 } from "./gallery-query";
+import { GalleryScanDialog } from "./gallery-scan-dialog";
 import {
   analyzeGalleryFolder,
+  deleteGalleryImages,
   type GalleryAnalysisProgress,
   type GalleryFolder,
   type GalleryLibrary,
@@ -53,7 +57,7 @@ import {
   readRemovedPhotos,
 } from "./library";
 import { NewFolderDialog } from "./new-folder-dialog";
-import { DeletePhotoDialog } from "./photo-dialogs";
+import { DeletePhotosDialog } from "./photo-dialogs";
 import { type GalleryPhoto, type PhotoTag } from "./photos";
 import { GalleryPreview } from "./preview";
 import { usePhotoDrag } from "./use-photo-drag";
@@ -62,8 +66,9 @@ const thumbnailSizes = [132, 176, 224];
 const emptyFolders: readonly GalleryFolder[] = [];
 const toolGroup =
   "flex h-7 shrink-0 items-center rounded-lg border border-border bg-muted/25 px-px";
-const toolButton =
-  "size-6 rounded-md text-muted-foreground hover:bg-accent hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground [&_svg]:stroke-[1.5]";
+const toolControl =
+  "h-6 rounded-md text-muted-foreground hover:bg-accent hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground [&_svg]:stroke-[1.5]";
+const toolButton = `${toolControl} size-6`;
 
 function photoKey(photo: GalleryPhoto) {
   return photo.uploaded ? photo.path : photo.filename;
@@ -81,6 +86,7 @@ export function GalleryPage() {
   } | null>(null);
   const [library, setLibrary] = useState<GalleryLibrary | null>(null);
   const [loading, setLoading] = useState(!isBrowserGallery);
+  const [scanOpen, setScanOpen] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [request, setRequest] = useState<{ folder: string | null }>({
     folder: null,
@@ -88,7 +94,11 @@ export function GalleryPage() {
   const [removedPhotos, setRemovedPhotos] = useState(
     new Map<string, string[]>(),
   );
-  const [photoToDelete, setPhotoToDelete] = useState<GalleryPhoto | null>(null);
+  const [photosToDelete, setPhotosToDelete] = useState<
+    readonly GalleryPhoto[] | null
+  >(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
   const [moving, setMoving] = useState(false);
   const [moveFeedback, setMoveFeedback] = useState<{
     text: string;
@@ -104,13 +114,13 @@ export function GalleryPage() {
   } | null>(null);
   const [analysisReview, setAnalysisReview] =
     useState<GalleryAnalysisReview | null>(null);
-  const [analysisSelection, setAnalysisSelection] =
-    useState<ReadonlySet<string> | null>(null);
+  const [selection, setSelection] = useState<ReadonlySet<string> | null>(null);
   const analyzing = useRef(false);
   const pendingMove = useRef(false);
   const deleteTrigger = useRef<HTMLButtonElement>(null);
   const previewTrigger = useRef<HTMLButtonElement>(null);
   const galleryTitle = useRef<HTMLHeadingElement>(null);
+  const scanTrigger = useRef<HTMLButtonElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
   const hasCriteria = Boolean(query.trim() || galleryFilterCount(filters));
   const folders = library?.folders ?? emptyFolders;
@@ -126,10 +136,19 @@ export function GalleryPage() {
       ),
     [library, loading, removedPhotos],
   );
-  const analysisPhotos = availablePhotos.filter((photo) =>
-    analysisSelection
-      ? analysisSelection.has(photo.src)
-      : photo.directory === library?.directory,
+  const selectedPhotos = selection
+    ? availablePhotos.filter((photo) => selection.has(photo.src))
+    : [];
+  const analysisPhotos = selection
+    ? selectedPhotos
+    : availablePhotos.filter((photo) => photo.directory === library?.directory);
+  const selectionActionsDisabled = Boolean(
+    loading ||
+    loadError ||
+    moving ||
+    analysis ||
+    deleting ||
+    !selectedPhotos.length,
   );
   const photos = useMemo(
     () => queryGalleryPhotos(availablePhotos, query, filters, sort),
@@ -145,7 +164,7 @@ export function GalleryPage() {
     !loadError &&
     !moving &&
     !analysis &&
-    !analysisSelection;
+    !selection;
   const moveTargets =
     canMove && library
       ? [
@@ -186,7 +205,16 @@ export function GalleryPage() {
       .then((result) => {
         if (!active) return;
         setLoadError("");
-        setRemovedPhotos(readGalleryRemovals(result.photos));
+        const savedRemovals = readGalleryRemovals(result.photos);
+        setRemovedPhotos((current) => {
+          const next = new Map(current);
+          for (const [key, saved] of savedRemovals) {
+            next.set(key, [
+              ...new Set([...(current.get(key) ?? []), ...saved]),
+            ]);
+          }
+          return next;
+        });
         setLibrary(result);
       })
       .catch((reason: unknown) => {
@@ -230,9 +258,10 @@ export function GalleryPage() {
   function requestGallery(folder: string | null) {
     drag.cancel();
     setMoveFeedback(undefined);
+    setDeleteError("");
     setAnalysisError("");
     setAnalysisSummary(null);
-    setAnalysisSelection(null);
+    setSelection(null);
     setLoading(true);
     setLoadError("");
     setRequest({ folder });
@@ -296,12 +325,12 @@ export function GalleryPage() {
         library,
         analysisPhotos,
         modelId,
-        Boolean(analysisSelection),
+        Boolean(selection),
         (progress) => {
           if (analyzing.current) setAnalysis(progress);
         },
       );
-      setAnalysisSelection(null);
+      setSelection(null);
       setAnalysisReview({ preview: result, library });
     } catch (reason) {
       setAnalysisError(
@@ -313,8 +342,8 @@ export function GalleryPage() {
     }
   }
 
-  function toggleAnalysisPhoto(photo: GalleryPhoto) {
-    setAnalysisSelection((current) => {
+  function togglePhotoSelection(photo: GalleryPhoto) {
+    setSelection((current) => {
       if (!current) return null;
       const next = new Set(current);
       if (!next.delete(photo.src)) next.add(photo.src);
@@ -333,29 +362,108 @@ export function GalleryPage() {
 
   useLayoutEffect(() => {
     const trigger = deleteTrigger.current;
-    if (!photoToDelete && trigger) {
-      const target = trigger.isConnected ? trigger : galleryTitle.current;
+    if (!photosToDelete && trigger) {
+      const target =
+        trigger.isConnected && !trigger.disabled
+          ? trigger
+          : galleryTitle.current;
       target?.focus({ preventScroll: true });
       deleteTrigger.current = null;
     }
-  }, [photoToDelete]);
+  }, [photosToDelete]);
 
-  function removePhoto(photo: GalleryPhoto) {
-    const { removedKey } = photo;
-    const next = [
-      ...new Set([
-        ...(removedPhotos.get(removedKey) ?? []),
-        ...readRemovedPhotos(removedKey),
-        photoKey(photo),
-      ]),
-    ];
-    setRemovedPhotos((current) => new Map(current).set(removedKey, next));
-    setPhotoToDelete(null);
+  function hidePhotos(photos: readonly GalleryPhoto[]) {
+    const removals = new Map<string, Set<string>>();
+    for (const photo of photos) {
+      const key = photo.removedKey;
+      let removed = removals.get(key);
+      if (!removed) {
+        removed = new Set([
+          ...(removedPhotos.get(key) ?? []),
+          ...readRemovedPhotos(key),
+        ]);
+        removals.set(key, removed);
+      }
+      removed.add(photoKey(photo));
+    }
+    const saved = new Map<string, string[]>();
+    for (const [key, removed] of removals) {
+      const photoKeys = [...removed];
+      saved.set(key, photoKeys);
+      try {
+        localStorage.setItem(key, JSON.stringify(photoKeys));
+      } catch {
+        // Keep the removals in memory if local storage is unavailable.
+      }
+    }
+    setRemovedPhotos((current) => new Map([...current, ...saved]));
+  }
 
+  function openDeleteDialog(
+    photos: readonly GalleryPhoto[],
+    trigger: HTMLButtonElement,
+  ) {
+    deleteTrigger.current = trigger;
+    setDeleteError("");
+    setPhotosToDelete(photos);
+  }
+
+  async function deletePhotos(photos: readonly GalleryPhoto[]) {
+    if (!library || deleting) return;
+    setDeleting(true);
     try {
-      localStorage.setItem(removedKey, JSON.stringify(next));
-    } catch {
-      // The gallery can still remove the photo for this session.
+      const { deleted, hideOnly, failures } = await deleteGalleryImages(
+        library.rootDirectory,
+        photos,
+      );
+      const hiddenPaths = new Set(hideOnly);
+      const deletedPaths = new Set(deleted);
+      const removedSources = new Set(
+        photos
+          .filter(({ path }) => deletedPaths.has(path) || hiddenPaths.has(path))
+          .map(({ src }) => src),
+      );
+      setPreview((current) =>
+        current && removedSources.has(current.src) ? null : current,
+      );
+      if (hiddenPaths.size) {
+        hidePhotos(photos.filter(({ path }) => hiddenPaths.has(path)));
+      }
+      if (deletedPaths.size) {
+        setLibrary(
+          (current) =>
+            current && {
+              ...current,
+              photos: current.photos.filter(
+                ({ path }) => !deletedPaths.has(path),
+              ),
+            },
+        );
+      }
+      if (failures.length) {
+        const { path, message } = failures[0];
+        const name = photos.find((photo) => photo.path === path)?.title ?? path;
+        const others = failures.length - 1;
+        setDeleteError(
+          `「${name}」${message}${others ? `另有 ${others} 张图片处理失败。` : ""}`,
+        );
+        setSelection((current) =>
+          current
+            ? new Set([...current].filter((src) => !removedSources.has(src)))
+            : null,
+        );
+        setRequest((current) => ({ folder: current.folder }));
+      } else {
+        setSelection(null);
+      }
+      setPhotosToDelete(null);
+    } catch (reason) {
+      setDeleteError(
+        typeof reason === "string" ? reason : "无法删除图片，请重试。",
+      );
+      setPhotosToDelete(null);
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -425,44 +533,44 @@ export function GalleryPage() {
           </Button>
         </div>
       </div>
-      <div className="flex shrink-0 items-center gap-0.5">
+      <div aria-label="刷新和分析" className={toolGroup} role="group">
         {!isBrowserGallery && (
-          <Button
-            aria-label="刷新画廊"
-            className={toolButton}
-            disabled={loading}
-            onClick={() => requestGallery(selectedFolder)}
-            size="icon-sm"
-            title="刷新画廊"
-            variant="ghost"
-          >
-            <RefreshCw aria-hidden="true" />
-          </Button>
+          <>
+            <Button
+              aria-label="刷新画廊"
+              className={toolButton}
+              disabled={loading}
+              onClick={() => requestGallery(selectedFolder)}
+              size="icon-sm"
+              title="刷新画廊"
+              variant="ghost"
+            >
+              <RefreshCw aria-hidden="true" />
+            </Button>
+            <Button
+              aria-label="选择图片"
+              aria-pressed={Boolean(selection)}
+              className={toolButton}
+              disabled={Boolean(
+                loading ||
+                loadError ||
+                moving ||
+                analysis ||
+                (!availablePhotos.length && !selection),
+              )}
+              onClick={() => {
+                drag.cancel();
+                setSelection((current) => (current ? null : new Set()));
+              }}
+              size="icon-sm"
+              title="选择图片"
+              variant="ghost"
+            >
+              <SquareCheckBig aria-hidden="true" />
+            </Button>
+          </>
         )}
-        {!isBrowserGallery && (
-          <Button
-            aria-label="选择要分析的图片"
-            aria-pressed={Boolean(analysisSelection)}
-            className={toolButton}
-            disabled={Boolean(
-              loading ||
-              loadError ||
-              moving ||
-              analysis ||
-              !availablePhotos.length,
-            )}
-            onClick={() => {
-              drag.cancel();
-              setAnalysisSelection((current) => (current ? null : new Set()));
-            }}
-            size="icon-sm"
-            title="选择要分析的图片"
-            variant="ghost"
-          >
-            <SquareCheckBig aria-hidden="true" />
-          </Button>
-        )}
-        {!analysisSelection && (
+        {!selection && (
           <GalleryAIButton
             analyzing={Boolean(analysis)}
             className={toolButton}
@@ -474,12 +582,12 @@ export function GalleryPage() {
             onError={setAnalysisError}
           />
         )}
-        <NewFolderDialog
-          className="min-w-7 px-1.5 @min-[45rem]/gallery:px-2.5 [&_svg]:stroke-[1.5]"
-          disabled={isBrowserGallery}
-          onCreated={requestGallery}
-        />
       </div>
+      <NewFolderDialog
+        className="min-w-7 px-1.5 @min-[45rem]/gallery:px-2.5 [&_svg]:stroke-[1.5]"
+        disabled={isBrowserGallery}
+        onCreated={requestGallery}
+      />
     </div>
   );
 
@@ -545,6 +653,29 @@ export function GalleryPage() {
                 value={sort}
               />
             </div>
+            {!isBrowserGallery && (
+              <div className={toolGroup}>
+                <Button
+                  aria-label="扫描磁盘图片"
+                  className={`${toolControl} gap-1 px-1.5 [&_svg]:size-4`}
+                  disabled={
+                    !library ||
+                    Boolean(loading || loadError || moving || analysis)
+                  }
+                  onClick={() => {
+                    drag.cancel();
+                    setScanOpen(true);
+                  }}
+                  ref={scanTrigger}
+                  size="sm"
+                  title="扫描磁盘图片"
+                  variant="ghost"
+                >
+                  <HardDriveDownload aria-hidden="true" />
+                  扫描
+                </Button>
+              </div>
+            )}
             <div className="hidden shrink-0 @min-[29rem]/gallery:flex">
               {additionalActions}
             </div>
@@ -595,24 +726,35 @@ export function GalleryPage() {
           }
         />
 
-        {analysisSelection && (
+        {selection && (
           <div className="gallery-inset flex shrink-0 flex-wrap items-center justify-between gap-2 pt-2">
             <p aria-live="polite" className="text-xs text-muted-foreground">
-              {analysisPhotos.length
-                ? `已选 ${analysisPhotos.length} 张图片`
-                : "选择要分析的图片"}
+              {selectedPhotos.length
+                ? `已选 ${selectedPhotos.length} 张图片`
+                : "选择图片"}
             </p>
-            <GalleryAIButton
-              analyzing={Boolean(analysis)}
-              className=""
-              desktop
-              disabled={Boolean(
-                loading || loadError || moving || !analysisPhotos.length,
-              )}
-              onAnalyze={(modelId) => void analyzeFolder(modelId)}
-              onError={setAnalysisError}
-              selected
-            />
+            <div className="flex items-center gap-1.5">
+              <GalleryAIButton
+                analyzing={Boolean(analysis)}
+                className=""
+                desktop
+                disabled={selectionActionsDisabled}
+                onAnalyze={(modelId) => void analyzeFolder(modelId)}
+                onError={setAnalysisError}
+                selected
+              />
+              <Button
+                disabled={selectionActionsDisabled}
+                onClick={(event) =>
+                  openDeleteDialog(selectedPhotos, event.currentTarget)
+                }
+                size="sm"
+                variant="destructive"
+              >
+                <Trash2 aria-hidden="true" />
+                删除所选
+              </Button>
+            </div>
           </div>
         )}
 
@@ -645,6 +787,15 @@ export function GalleryPage() {
             role="alert"
           >
             {analysisError}
+          </p>
+        )}
+
+        {!previewOpen && deleteError && (
+          <p
+            className="gallery-inset shrink-0 pt-2 text-xs/4 wrap-anywhere text-destructive"
+            role="alert"
+          >
+            {deleteError}
           </p>
         )}
 
@@ -697,6 +848,7 @@ export function GalleryPage() {
               onImageAction={(action, image, trigger) => {
                 if (action === "preview") {
                   previewTrigger.current = trigger;
+                  setDeleteError("");
                   setPreview({
                     src: image.src,
                     order: photos.map(({ src }) => src),
@@ -704,15 +856,14 @@ export function GalleryPage() {
                   return;
                 }
 
-                deleteTrigger.current = trigger;
-                setPhotoToDelete(image);
+                openDeleteDialog([image], trigger);
               }}
               selection={
-                analysisSelection
+                selection
                   ? {
                       disabled: Boolean(analysis),
-                      selected: analysisSelection,
-                      onToggle: toggleAnalysisPhoto,
+                      selected: selection,
+                      onToggle: togglePhotoSelection,
                     }
                   : undefined
               }
@@ -732,7 +883,7 @@ export function GalleryPage() {
                       ? "请在桌面应用中查看画廊"
                       : selectedFolder
                         ? "此文件夹暂无图片"
-                        : "画廊暂无图片"}
+                        : "暂无未分组图片"}
               </p>
               {!loading && availablePhotos.length > 0 && hasCriteria && (
                 <Button
@@ -773,21 +924,25 @@ export function GalleryPage() {
 
       {previewOpen && preview && (
         <GalleryPreview
+          deleteError={deleteError}
           index={previewIndex}
           onClose={() => setPreview(null)}
-          onSelect={(index) =>
-            setPreview({ ...preview, src: previewPhotos[index].src })
-          }
+          onDelete={(photo, trigger) => openDeleteDialog([photo], trigger)}
+          onSelect={(index) => {
+            setDeleteError("");
+            setPreview({ ...preview, src: previewPhotos[index].src });
+          }}
           onTagsChange={updatePhotoTags}
           photos={previewPhotos}
           tagsReadOnly={Boolean(analysis)}
         />
       )}
-      {photoToDelete && (
-        <DeletePhotoDialog
-          onClose={() => setPhotoToDelete(null)}
-          onDelete={() => removePhoto(photoToDelete)}
-          photo={photoToDelete}
+      {photosToDelete && (
+        <DeletePhotosDialog
+          deleting={deleting}
+          onClose={() => setPhotosToDelete(null)}
+          onDelete={() => void deletePhotos(photosToDelete)}
+          photos={photosToDelete}
         />
       )}
       {analysisReview && (
@@ -802,6 +957,16 @@ export function GalleryPage() {
           }}
           onClose={() => setAnalysisReview(null)}
           review={analysisReview}
+        />
+      )}
+      {scanOpen && library && (
+        <GalleryScanDialog
+          finalFocus={scanTrigger}
+          library={library}
+          onClose={() => setScanOpen(false)}
+          onImported={() =>
+            setRequest((current) => ({ folder: current.folder }))
+          }
         />
       )}
     </main>

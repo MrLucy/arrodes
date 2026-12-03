@@ -160,22 +160,28 @@ function TopUploadFilePanel({
     }
   }, [revision]);
 
-  function addFile(file: UploadedFile["file"], uploaded = false) {
-    if (!mounted.current) return;
+  function addFiles(selection: UploadedFile["file"][], uploaded = false) {
+    if (!mounted.current || !selection.length) return;
 
-    let preview = null;
-    if ("thumbnail" in file) {
-      if (file.thumbnail) preview = `data:image/png;base64,${file.thumbnail}`;
-    } else if (file.type.startsWith("image/") || isImageFile(file.name)) {
-      preview = URL.createObjectURL(file);
-      previewUrls.current.add(preview);
-    }
+    const entries = selection.map((file) => {
+      let preview = null;
+      if ("thumbnail" in file) {
+        if (file.thumbnail) preview = `data:image/png;base64,${file.thumbnail}`;
+      } else if (file.type.startsWith("image/") || isImageFile(file.name)) {
+        preview = URL.createObjectURL(file);
+        previewUrls.current.add(preview);
+      }
+      return { id: ++nextId.current, file, preview };
+    });
 
-    const id = ++nextId.current;
-    setFiles((previous) => [...previous, { id, file, preview }]);
-    setRevision(id);
+    setFiles((previous) => [...previous, ...entries]);
+    setRevision(nextId.current);
     setError("");
-    setMessage(`${uploaded ? "上传成功" : "文件已就绪"}。${file.name}`);
+    setMessage(
+      selection.length === 1
+        ? `${uploaded ? "上传成功" : "文件已就绪"}。${selection[0].name}`
+        : `${selection.length} 个文件${uploaded ? "上传成功" : "已就绪"}。`,
+    );
   }
 
   function removeFile(entry: UploadedFile) {
@@ -188,38 +194,56 @@ function TopUploadFilePanel({
 
   async function upload(selection: FileList, directory = false) {
     if (busy.current || (!selection.length && !directory)) return;
-    if (directory || selection.length !== 1) {
-      setError(directory ? "请选择单个文件。" : "一次只能上传一个文件。");
+    if (directory) {
+      setError("请选择文件。");
       return;
     }
 
-    const file = selection[0];
+    const selected = Array.from(selection);
     if (!onUpload) {
-      addFile(file);
+      addFiles(selected);
       return;
     }
 
     busy.current = true;
     setError("");
     setPending(true);
+    const uploaded: File[] = [];
     try {
-      await onUpload(file);
-      addFile(file, true);
-    } catch {
-      setError("上传文件失败，请重试。");
+      for (const file of selected) {
+        try {
+          await onUpload(file);
+          uploaded.push(file);
+        } catch {
+          // Continue with the other files in this drop.
+        }
+      }
+      addFiles(uploaded, true);
+      const failed = selected.length - uploaded.length;
+      if (failed) setError(`${failed} 个文件上传失败，请重试。`);
     } finally {
       busy.current = false;
       setPending(false);
     }
   }
 
-  const externalDrag = useNotchPanelDrop(nativeUpload, (drop) => {
-    if ("Err" in drop) {
-      setError(drop.Err);
-      return;
+  const externalDrag = useNotchPanelDrop(nativeUpload, (drops) => {
+    const uploaded: NotchDroppedFile[] = [];
+    const errors: string[] = [];
+    for (const drop of drops) {
+      if ("Err" in drop) errors.push(drop.Err);
+      else uploaded.push(drop.Ok);
     }
-    if (panel.current) updateDragPosition(panel.current, ...drop.Ok.point);
-    addFile(drop.Ok, true);
+    const last = uploaded.at(-1);
+    if (panel.current && last) updateDragPosition(panel.current, ...last.point);
+    addFiles(uploaded, true);
+    if (errors.length) {
+      setError(
+        errors.length === 1
+          ? errors[0]
+          : `${errors.length} 个文件上传失败。${errors.join(" ")}`,
+      );
+    }
   });
   const dragging = !pending && (localDrag || Boolean(externalDrag));
   let title = "拖拽文件到此处，或点击上传";
@@ -246,7 +270,7 @@ function TopUploadFilePanel({
     setPending(true);
     try {
       const file = await pickNotchUpload();
-      if (file) addFile(file, true);
+      if (file) addFiles([file], true);
     } catch (reason) {
       setError(typeof reason === "string" ? reason : "上传文件失败，请重试。");
     } finally {
@@ -346,11 +370,12 @@ function TopUploadFilePanel({
           </span>
           <span
             id={hintId}
-            className="mt-0.5 text-[10px]/[14px] text-[#999] data-[error=true]:text-[#ffabab]"
+            className="mt-0.5 max-w-full truncate text-[10px]/[14px] text-[#999] data-[error=true]:text-[#ffabab]"
             data-error={Boolean(error)}
             role={error ? "alert" : undefined}
+            title={error || undefined}
           >
-            {error || "支持文档、媒体和压缩包"}
+            {error || "支持批量拖入图片、文档、媒体和压缩包"}
           </span>
         </button>
         <span className="sr-only" role="status">

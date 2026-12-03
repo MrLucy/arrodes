@@ -17,7 +17,7 @@ npm run tauri dev
 
 - `src/router/index.ts` 定义 Hash 路由。页面路径保存在 URL 的 `#` 后，桌面包刷新时仍从同一个 HTML 入口加载。
 - `src/layout/index.tsx` 提供公共布局，使用 `Outlet` 渲染当前路由。
-- `src/pages/<页面名>/index.tsx` 存放页面组件，例如 `src/pages/home/index.tsx`。
+- `src/pages/<页面名>/index.tsx` 存放页面组件，例如 `src/pages/assistant/index.tsx`。
 - `src/components/ui/` 存放 shadcn/ui 组件。执行 `npx shadcn@latest add <组件名>` 添加组件。
 - `src-tauri/tauri.conf.json` 定义原生窗口。macOS 使用透明标题栏覆盖内容，保留系统红黄绿按钮和窗口阴影。可拖动窗口顶部的留白区域。
 
