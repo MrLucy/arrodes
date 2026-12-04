@@ -1,15 +1,35 @@
 import {
   ArrowLeft,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Monitor,
+  PanelsTopLeft,
   Trash2,
   Wallpaper,
 } from "lucide-react";
-import { type KeyboardEvent, useLayoutEffect, useRef, useState } from "react";
+import {
+  type KeyboardEvent,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { Button } from "@/components/ui/button";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 
-import { setGalleryWallpaper, supportsGalleryWallpaper } from "./library";
+import {
+  listGalleryWallpaperDisplays,
+  setGalleryWallpaper,
+  supportsGalleryWallpaper,
+  type WallpaperDisplay,
+} from "./library";
 import { PhotoDetails } from "./photo-details";
 import { type GalleryPhoto, type PhotoTag } from "./photos";
 import { ZoomablePhoto } from "./zoomable-photo";
@@ -44,6 +64,10 @@ export function GalleryPreview({
   const photo = photos[index];
   const hasPrevious = index > 0;
   const hasNext = index + 1 < photos.length;
+  const [wallpaperPickerOpen, setWallpaperPickerOpen] = useState(false);
+  const [wallpaperDisplays, setWallpaperDisplays] = useState<
+    WallpaperDisplay[] | string | null
+  >(null);
   const [settingWallpaper, setSettingWallpaper] = useState(false);
   const [wallpaperResult, setWallpaperResult] = useState<{
     path: string;
@@ -52,6 +76,29 @@ export function GalleryPreview({
   } | null>(null);
   const wallpaperFeedback =
     wallpaperResult?.path === photo.path ? wallpaperResult : null;
+
+  useEffect(() => {
+    if (!wallpaperPickerOpen) return;
+    let ignore = false;
+
+    void listGalleryWallpaperDisplays().then(
+      (displays) => {
+        if (!ignore) setWallpaperDisplays(displays);
+      },
+      (reason: unknown) => {
+        if (!ignore)
+          setWallpaperDisplays(
+            typeof reason === "string"
+              ? reason
+              : "无法获取显示器列表，请重试。",
+          );
+      },
+    );
+
+    return () => {
+      ignore = true;
+    };
+  }, [wallpaperPickerOpen]);
 
   useLayoutEffect(() => {
     closeButton.current?.focus({ preventScroll: true });
@@ -85,13 +132,29 @@ export function GalleryPreview({
     }
   }
 
-  async function applyWallpaper() {
+  function handleWallpaperPickerChange(open: boolean) {
+    if (open && settingWallpaper) return;
+    if (open) setWallpaperDisplays(null);
+    setWallpaperPickerOpen(open);
+  }
+
+  async function applyWallpaper(display?: { id: number; label: string }) {
     const { path } = photo;
+    setWallpaperPickerOpen(false);
     setSettingWallpaper(true);
     setWallpaperResult(null);
     try {
-      await setGalleryWallpaper(path);
-      setWallpaperResult({ path, message: "已设为桌面壁纸。", failed: false });
+      await setGalleryWallpaper(
+        path,
+        display ? { kind: "display", id: display.id } : { kind: "all" },
+      );
+      setWallpaperResult({
+        path,
+        message: display
+          ? `已设置「${display.label}」的桌面壁纸。`
+          : "已设置全部显示器的桌面壁纸。",
+        failed: false,
+      });
     } catch (reason) {
       setWallpaperResult({
         path,
@@ -158,15 +221,82 @@ export function GalleryPreview({
           {index + 1} / {photos.length}
         </p>
         {supportsGalleryWallpaper && (
-          <Button
-            disabled={settingWallpaper}
-            onClick={() => void applyWallpaper()}
-            size="sm"
-            variant="outline"
+          <Popover
+            onOpenChange={handleWallpaperPickerChange}
+            open={wallpaperPickerOpen}
           >
-            <Wallpaper aria-hidden="true" />
-            {settingWallpaper ? "正在设置…" : "设为壁纸"}
-          </Button>
+            <PopoverTrigger
+              aria-disabled={settingWallpaper}
+              render={<Button size="sm" variant="outline" />}
+            >
+              <Wallpaper aria-hidden="true" />
+              {settingWallpaper ? "正在设置…" : "设为壁纸"}
+              <ChevronDown aria-hidden="true" className="size-3" />
+            </PopoverTrigger>
+            <PopoverContent
+              align="end"
+              className="max-h-(--available-height) gap-1 overflow-y-auto overscroll-contain"
+            >
+              <PopoverTitle className="px-2 py-1">选择显示器</PopoverTitle>
+              {Array.isArray(wallpaperDisplays) ? (
+                wallpaperDisplays.length > 0 ? (
+                  <>
+                    {wallpaperDisplays.map(({ id, name, isPrimary }, index) => {
+                      const duplicateName = wallpaperDisplays.some(
+                        (display) => display.id !== id && display.name === name,
+                      );
+                      const label = !name
+                        ? `显示器 ${index + 1}`
+                        : duplicateName
+                          ? `${name}（显示器 ${index + 1}）`
+                          : name;
+                      return (
+                        <Button
+                          className="min-w-0 justify-start gap-2"
+                          key={id}
+                          onClick={() => void applyWallpaper({ id, label })}
+                          title={label}
+                          variant="ghost"
+                        >
+                          <Monitor aria-hidden="true" />
+                          <span className="min-w-0 truncate">{label}</span>
+                          {isPrimary && (
+                            <span className="ml-auto text-xs text-muted-foreground">
+                              主显示器
+                            </span>
+                          )}
+                        </Button>
+                      );
+                    })}
+                    <div className="border-t border-border pt-1">
+                      <Button
+                        className="w-full justify-start gap-2"
+                        onClick={() => void applyWallpaper()}
+                        variant="ghost"
+                      >
+                        <PanelsTopLeft aria-hidden="true" />
+                        全部显示器
+                      </Button>
+                    </div>
+                  </>
+                ) : (
+                  <p
+                    className="px-2 pb-1 text-xs text-muted-foreground"
+                    role="status"
+                  >
+                    未检测到可用显示器。
+                  </p>
+                )
+              ) : (
+                <p
+                  className={`px-2 pb-1 text-xs ${wallpaperDisplays ? "text-destructive" : "text-muted-foreground"}`}
+                  role={wallpaperDisplays ? "alert" : "status"}
+                >
+                  {wallpaperDisplays ?? "正在读取显示器…"}
+                </p>
+              )}
+            </PopoverContent>
+          </Popover>
         )}
         <Button
           aria-label="删除当前图片"

@@ -1,16 +1,48 @@
 use std::path::PathBuf;
 
+use serde::{Deserialize, Serialize};
 use tauri::WebviewWindow;
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WallpaperDisplay {
+    id: u32,
+    name: String,
+    is_primary: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum WallpaperTarget {
+    Display { id: u32 },
+    All,
+}
+
 #[tauri::command]
-pub async fn set_gallery_wallpaper(window: WebviewWindow, path: PathBuf) -> Result<(), String> {
+pub async fn list_gallery_wallpaper_displays(
+    window: WebviewWindow,
+) -> Result<Vec<WallpaperDisplay>, String> {
     super::require_main_window(&window)?;
     #[cfg(target_os = "macos")]
-    return macos::set(window, path).await;
+    return macos::list_displays(window).await;
+
+    #[cfg(not(target_os = "macos"))]
+    Err("桌面壁纸设置仅支持 macOS。".into())
+}
+
+#[tauri::command]
+pub async fn set_gallery_wallpaper(
+    window: WebviewWindow,
+    path: PathBuf,
+    target: WallpaperTarget,
+) -> Result<(), String> {
+    super::require_main_window(&window)?;
+    #[cfg(target_os = "macos")]
+    return macos::set(window, path, target).await;
 
     #[cfg(not(target_os = "macos"))]
     {
-        let _ = path;
+        let _ = (path, target);
         Err("桌面壁纸设置仅支持 macOS。".into())
     }
 }
@@ -18,11 +50,12 @@ pub async fn set_gallery_wallpaper(window: WebviewWindow, path: PathBuf) -> Resu
 #[cfg(target_os = "macos")]
 mod macos {
     use std::{
-        ffi::{CString, c_char, c_void},
+        ffi::{CStr, CString, c_char, c_void},
         fs,
         io::Write,
         os::unix::ffi::OsStrExt,
         path::{Path, PathBuf},
+        ptr,
     };
 
     use base64::{Engine, engine::general_purpose::STANDARD};
@@ -32,15 +65,74 @@ mod macos {
     use tokio::sync::Mutex;
 
     use super::super::{database, image_metadata, validate_gallery_source, with_storage};
+    use super::{WallpaperDisplay, WallpaperTarget};
 
     const MAX_WALLPAPER_EDGE: u32 = 7680;
     static WALLPAPER_CHANGE: Mutex<()> = Mutex::const_new(());
 
-    unsafe extern "C" {
-        fn arrodes_set_desktop_wallpaper(window: *mut c_void, path: *const c_char) -> bool;
+    #[repr(C)]
+    struct WallpaperResult {
+        selected: usize,
+        applied: usize,
     }
 
-    pub(super) async fn set(window: WebviewWindow, path: PathBuf) -> Result<(), String> {
+    unsafe extern "C" {
+        fn arrodes_list_wallpaper_displays(
+            context: *mut c_void,
+            visit: unsafe extern "C" fn(*mut c_void, u32, *const c_char, bool),
+        );
+        fn arrodes_set_wallpaper_on_displays(
+            path: *const c_char,
+            all: bool,
+            display_id: u32,
+        ) -> WallpaperResult;
+    }
+
+    unsafe extern "C" fn collect_display(
+        context: *mut c_void,
+        id: u32,
+        name: *const c_char,
+        is_primary: bool,
+    ) {
+        // AppKit calls this synchronously with the supplied vector and a borrowed C string.
+        let displays = unsafe { &mut *context.cast::<Vec<WallpaperDisplay>>() };
+        let name = unsafe { CStr::from_ptr(name) }
+            .to_string_lossy()
+            .into_owned();
+        displays.push(WallpaperDisplay {
+            id,
+            name,
+            is_primary,
+        });
+    }
+
+    pub(super) async fn list_displays(
+        window: WebviewWindow,
+    ) -> Result<Vec<WallpaperDisplay>, String> {
+        let (sender, mut receiver) = async_runtime::channel(1);
+        window
+            .run_on_main_thread(move || {
+                let mut displays = Vec::<WallpaperDisplay>::new();
+                unsafe {
+                    arrodes_list_wallpaper_displays(
+                        ptr::from_mut(&mut displays).cast(),
+                        collect_display,
+                    );
+                }
+                let _ = sender.try_send(displays);
+            })
+            .map_err(|error| error.to_string())?;
+        receiver
+            .recv()
+            .await
+            .ok_or_else(|| "无法获取显示器列表。".into())
+    }
+
+    pub(super) async fn set(
+        window: WebviewWindow,
+        path: PathBuf,
+        target: WallpaperTarget,
+    ) -> Result<(), String> {
         let _change = WALLPAPER_CHANGE
             .try_lock()
             .map_err(|_| "正在设置壁纸，请稍候。")?;
@@ -57,27 +149,29 @@ mod macos {
         .map_err(|error| error.to_string())??;
         let path = CString::new(path.as_os_str().as_bytes()).map_err(|_| "壁纸路径无效。")?;
 
+        let (all, display_id) = match target {
+            WallpaperTarget::All => (true, 0),
+            WallpaperTarget::Display { id } => (false, id),
+        };
         let (sender, mut receiver) = async_runtime::channel(1);
-        let gallery_window = window.clone();
         window
             .run_on_main_thread(move || {
-                let result = gallery_window
-                    .ns_window()
-                    .map_err(|_| "无法获取画廊窗口。")
-                    .and_then(|window| {
-                        // AppKit requires wallpaper changes on the main thread.
-                        unsafe { arrodes_set_desktop_wallpaper(window, path.as_ptr()) }
-                            .then_some(())
-                            .ok_or("macOS 无法设置桌面壁纸，请重试。")
-                    });
+                let result =
+                    unsafe { arrodes_set_wallpaper_on_displays(path.as_ptr(), all, display_id) };
                 let _ = sender.try_send(result);
             })
             .map_err(|error| error.to_string())?;
-        receiver
-            .recv()
-            .await
-            .ok_or("壁纸设置未完成。")?
-            .map_err(str::to_owned)
+        let result = receiver.recv().await.ok_or("壁纸设置未完成。")?;
+        match (result.selected, result.applied) {
+            (0, _) if all => Err("未检测到可用显示器。".into()),
+            (0, _) => Err("所选显示器已断开，请重新选择。".into()),
+            (_, 0) => Err("macOS 无法设置桌面壁纸，请重试。".into()),
+            (selected, applied) if selected == applied => Ok(()),
+            (selected, applied) => Err(format!(
+                "已设置 {applied} 台显示器的壁纸，{failed} 台设置失败。",
+                failed = selected - applied,
+            )),
+        }
     }
 
     fn save_wallpaper(source: &Path, directory: &Path) -> Result<PathBuf, String> {

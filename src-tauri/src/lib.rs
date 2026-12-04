@@ -59,6 +59,7 @@ pub fn run() {
             gallery_storage::create_gallery_folder,
             gallery_storage::move_gallery_image,
             gallery_storage::delete_gallery_images,
+            gallery_storage::wallpaper::list_gallery_wallpaper_displays,
             gallery_storage::wallpaper::set_gallery_wallpaper,
             gallery_storage::scan::start_gallery_scan,
             gallery_storage::scan::get_gallery_scan,

@@ -282,6 +282,21 @@ export function loadPhotoCaptureMetadata(
   return invoke("get_gallery_photo_capture_metadata", { path });
 }
 
-export function setGalleryWallpaper(path: string): Promise<void> {
-  return invoke("set_gallery_wallpaper", { path });
+export type WallpaperDisplay = {
+  id: number;
+  name: string;
+  isPrimary: boolean;
+};
+
+type WallpaperTarget = { kind: "display"; id: number } | { kind: "all" };
+
+export function listGalleryWallpaperDisplays(): Promise<WallpaperDisplay[]> {
+  return invoke("list_gallery_wallpaper_displays");
+}
+
+export function setGalleryWallpaper(
+  path: string,
+  target: WallpaperTarget,
+): Promise<void> {
+  return invoke("set_gallery_wallpaper", { path, target });
 }
