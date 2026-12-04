@@ -43,10 +43,9 @@ const sortOptions: Record<GallerySort, string> = {
   "import-oldest": "导入时间从旧到新",
 };
 
-const fieldClass =
-  "h-8 w-full min-w-0 rounded-md border border-input bg-background px-2 text-xs text-foreground outline-none focus-visible:border-ring";
+const fieldClass = "form-control h-8 w-full px-2 py-1 text-xs";
 const popupClass =
-  "max-h-(--available-height) rounded-lg border border-border bg-popover text-popover-foreground shadow-lg outline-none";
+  "max-h-(--available-height) rounded-lg border border-border-strong bg-popover text-popover-foreground outline-none";
 
 function GalleryDateField({
   label,
@@ -164,7 +163,7 @@ export function GalleryFilterButton({
             className={cn(
               className,
               "relative @min-[40rem]/gallery:w-auto @min-[40rem]/gallery:gap-2 @min-[40rem]/gallery:px-2",
-              count > 0 && "text-primary",
+              count > 0 && "text-foreground",
             )}
             size="icon-sm"
             title="筛选"
@@ -336,7 +335,7 @@ export function GallerySortButton({
         aria-label={`排序，${sortOptions[value]}`}
         render={
           <Button
-            className={cn(className, value !== "default" && "text-primary")}
+            className={cn(className, value !== "default" && "text-foreground")}
             size="icon-sm"
             title={sortOptions[value]}
             variant="ghost"

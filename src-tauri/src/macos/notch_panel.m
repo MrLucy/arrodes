@@ -321,7 +321,7 @@ static NSFont *LoadDropCueFont(const uint8_t *bytes, size_t length) {
     if (!appearing && _dropCueAccepting == accepting) return;
     _dropCueAccepting = accepting;
     _dropCueTitle.stringValue = accepting ? @"松开即可上传" : @"拖到这里上传";
-    NSColor *color = accepting ? [NSColor colorWithSRGBRed:0.56 green:0.74 blue:1 alpha:1]
+    NSColor *color = accepting ? [NSColor colorWithSRGBRed:(130.0 / 255.0) green:(143.0 / 255.0) blue:1 alpha:1]
                                : [NSColor colorWithWhite:0.94 alpha:1];
     _dropCueTitle.textColor = color;
     [CATransaction begin];

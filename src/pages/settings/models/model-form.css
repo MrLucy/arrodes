@@ -18,9 +18,9 @@
   gap: 8px;
   min-width: 0;
   padding: 9px 10px;
-  background: color-mix(in oklab, var(--card), var(--foreground) 4%);
+  background: var(--card);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-md);
 }
 
 .model-config-option:has(:enabled) {
@@ -29,7 +29,7 @@
 
 .model-config-option:has(:checked) {
   background: var(--muted);
-  border-color: var(--ring);
+  border-color: var(--border-strong);
 }
 
 .model-config-option:has(:focus-visible) {
@@ -48,9 +48,9 @@
 }
 
 .model-config-option input:checked ~ .model-config-indicator {
-  color: #fff;
-  background: #16834b;
-  border-color: transparent;
+  color: var(--foreground);
+  background: var(--surface-4);
+  border-color: var(--border-tertiary);
 }
 
 form.settings-card > * + * {
@@ -60,11 +60,5 @@ form.settings-card > * + * {
 @container settings (min-width: 24rem) {
   .model-config-options {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@container settings (min-width: 40rem) {
-  .model-config-options {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }

@@ -5,14 +5,22 @@
 }
 
 .top-upload-dots {
-  background: radial-gradient(circle, #fff1 0.75px, transparent 1px) center /
-    10px 10px;
+  background: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--foreground) 10%, transparent) 0.75px,
+      transparent 1px
+    )
+    center / 10px 10px;
   mask-image: radial-gradient(ellipse at center, #0008, transparent 90%);
 }
 
 .top-upload-drag-highlight {
-  background: radial-gradient(circle, #fff4 0.9px, transparent 1.2px) center /
-    10px 10px;
+  background: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--foreground) 25%, transparent) 0.9px,
+      transparent 1.2px
+    )
+    center / 10px 10px;
   mask-image: radial-gradient(
     circle at var(--upload-x, 50%) var(--upload-y, 50%),
     #000,
@@ -21,13 +29,8 @@
 }
 
 .top-upload-wave {
-  background:
-    radial-gradient(circle, #508cff 1px, transparent 1.55px) center / 10px 10px,
-    radial-gradient(
-      circle at var(--upload-x, 50%) var(--upload-y, 50%),
-      #284c84,
-      transparent 67%
-    );
+  background: radial-gradient(circle, var(--success) 1px, transparent 1.55px)
+    center / 10px 10px;
   mask-image: radial-gradient(
     circle at var(--upload-x, 50%) var(--upload-y, 50%),
     transparent max(0px, calc(var(--upload-wave-radius) - 64px)),

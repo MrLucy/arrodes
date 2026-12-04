@@ -47,7 +47,7 @@ export function RecordingNameEditor({
           aria-label="录音名称"
           autoComplete="off"
           autoFocus
-          className="h-8 min-w-0 flex-1 basis-32 rounded-md border border-input bg-background px-2 text-base font-medium focus-visible:border-ring focus-visible:outline-ring"
+          className="form-control min-h-10 flex-1 basis-32 text-base font-medium"
           defaultValue={name}
           name="name"
           onFocus={(event) => event.currentTarget.select()}

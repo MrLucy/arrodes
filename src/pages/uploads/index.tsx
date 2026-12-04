@@ -9,8 +9,8 @@ export function UploadsPage() {
   const dragHintId = useId();
 
   return (
-    <section className="flex flex-col gap-3 px-3 text-center sm:px-6">
-      <h1 className="text-2xl font-semibold tracking-tight">文件暂存</h1>
+    <section className="flex min-h-full flex-col items-center gap-6 px-4 py-10 text-center sm:px-6">
+      <h1 className="text-headline">文件暂存</h1>
       {supportsNotchPanel && (
         <div className="flex flex-col items-center gap-2">
           <div className="flex flex-wrap justify-center gap-2">

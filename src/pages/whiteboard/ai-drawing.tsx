@@ -90,9 +90,9 @@ export function WhiteboardAIDrawing({
         <Sparkles aria-hidden="true" />
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/55" />
+        <Dialog.Backdrop className="fixed inset-0 z-40 bg-overlay/60" />
         <Dialog.Popup
-          className="fixed top-1/2 left-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-xl -translate-1/2 overflow-y-auto rounded-xl border border-border bg-popover p-5 text-popover-foreground shadow-xl outline-none"
+          className="fixed top-1/2 left-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-xl -translate-1/2 overflow-y-auto rounded-lg border border-border-strong bg-popover p-5 text-popover-foreground outline-none"
           initialFocus={input}
         >
           <Dialog.Title className="text-base font-semibold">
@@ -108,7 +108,7 @@ export function WhiteboardAIDrawing({
             <label className="flex flex-col gap-1.5 text-sm" htmlFor={promptId}>
               图表描述
               <textarea
-                className="w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/35"
+                className="form-control w-full resize-y text-base"
                 id={promptId}
                 maxLength={2000}
                 onChange={(event) => {

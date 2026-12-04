@@ -1,6 +1,4 @@
 .voice-panel {
-  --voice-accent: #ff8b9f;
-
   position: relative;
   isolation: isolate;
   display: grid;
@@ -11,6 +9,7 @@
 }
 
 .voice-waveform {
+  color: var(--link);
   position: absolute;
   z-index: -1;
   inset: 0;
@@ -37,10 +36,10 @@
   width: 30px;
   height: 30px;
   place-items: center;
-  border: 1px solid #3a2b2e;
+  border: 1px solid var(--border);
   border-radius: 50%;
-  background: #221719;
-  color: var(--voice-accent);
+  background: var(--card);
+  color: var(--ink-muted);
   cursor: pointer;
   transition:
     background-color 160ms ease-out,
@@ -49,7 +48,7 @@
 }
 
 .voice-button:focus-visible {
-  outline: 2px solid #f7acb9;
+  outline: 2px solid var(--ring);
   outline-offset: 3px;
 }
 
@@ -58,8 +57,8 @@
 }
 
 .voice-button:enabled:hover {
-  border-color: #79505a;
-  background: #352126;
+  border-color: var(--border-strong);
+  background: var(--accent);
 }
 
 .voice-button:enabled:active {
@@ -67,8 +66,8 @@
 }
 
 .voice-panel[data-recording="true"] .voice-record {
-  border-color: #824353;
-  background: #241318;
+  border-color: var(--ring);
+  background: var(--accent);
 }
 
 .voice-playback {
@@ -76,14 +75,14 @@
   left: calc(100% + 8px);
   width: 24px;
   height: 24px;
-  border-color: #303030;
-  background: #1c1c1c;
-  color: #ddd;
+  border-color: var(--border);
+  background: var(--card);
+  color: var(--ink-muted);
 }
 
 .voice-playback:enabled:hover {
-  border-color: #555;
-  background: #282828;
+  border-color: var(--border-strong);
+  background: var(--accent);
 }
 
 .voice-panel[data-error="true"] .voice-controls {
@@ -94,7 +93,7 @@
   position: absolute;
   inset: auto 4px 0;
   margin: 0;
-  color: #ffabb7;
+  color: var(--destructive);
   font-size: 11px;
   line-height: 15px;
   text-align: center;

@@ -18,13 +18,13 @@ export function AppLayout() {
   }, [pathname]);
 
   return (
-    <div className="flex h-dvh w-full" data-slot="app-layout">
+    <div className="flex h-dvh w-full bg-background" data-slot="app-layout">
       <AppSidebar inSettings={inSettings} />
-      <div className="min-w-0 flex-1 bg-sidebar p-2" data-slot="app-content">
+      <div className="min-w-0 flex-1" data-slot="app-content">
         <div
           ref={pageScroll}
           data-slot="app-page"
-          className="size-full overflow-y-auto overscroll-y-contain rounded-lg bg-background p-0.5"
+          className="size-full overflow-y-auto overscroll-y-contain bg-background"
         >
           <div hidden={!showAssistant} className="h-full">
             <AssistantPage visible={showAssistant} />

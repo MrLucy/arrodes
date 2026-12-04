@@ -282,7 +282,7 @@ export function NotesSidebar({
             <ContextMenu.Positioner className="z-30">
               <ContextMenu.Popup
                 aria-label="笔记操作"
-                className="min-w-36 rounded-md border border-border bg-popover p-1 text-xs text-popover-foreground shadow-md outline-none"
+                className="min-w-36 rounded-md border border-border-strong bg-popover p-1 text-xs text-popover-foreground outline-none"
                 finalFocus={() =>
                   deleteTrigger.current ? false : noteMenuTrigger.current
                 }
@@ -457,9 +457,9 @@ export function NotesSidebar({
           }}
         >
           <AlertDialog.Portal>
-            <AlertDialog.Backdrop className="fixed inset-0 z-40 bg-black/55" />
+            <AlertDialog.Backdrop className="fixed inset-0 z-40 bg-overlay/60" />
             <AlertDialog.Popup
-              className="fixed top-1/2 left-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-sm -translate-1/2 overflow-y-auto rounded-xl border border-border bg-popover p-5 text-popover-foreground shadow-xl outline-none"
+              className="fixed top-1/2 left-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-sm -translate-1/2 overflow-y-auto rounded-lg border border-border-strong bg-popover p-5 text-popover-foreground outline-none"
               finalFocus={false}
             >
               <AlertDialog.Title className="text-base font-semibold">

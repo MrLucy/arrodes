@@ -2,12 +2,6 @@ import type { LucideIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
-/*
- * Depth without borders: a `Shell` holds `Panel`s, a panel holds `Inset`
- * blocks. Layers separate only by background, so these four are all a
- * component needs for its frame.
- */
-
 type DivProps = React.ComponentProps<"div">;
 
 /** Outer frame. Headers and footers sit in its padding, content in panels. */
@@ -18,7 +12,7 @@ export function Shell({
   return (
     <section
       className={cn(
-        "@container w-full rounded-[1.375rem] bg-surface p-1.5",
+        "@container w-full rounded-lg border border-border bg-card p-2",
         className,
       )}
       {...props}
@@ -28,18 +22,13 @@ export function Shell({
 
 /** Main content area inside a shell. */
 export function Panel({ className, ...props }: DivProps) {
-  return (
-    <div className={cn("rounded-2xl bg-surface-inset", className)} {...props} />
-  );
+  return <div className={cn("rounded-md bg-muted", className)} {...props} />;
 }
 
 /** One level deeper: code, payloads, details inside a panel. */
 export function Inset({ className, ...props }: DivProps) {
   return (
-    <div
-      className={cn("rounded-xl bg-foreground/[0.04]", className)}
-      {...props}
-    />
+    <div className={cn("rounded-md bg-surface-raised", className)} {...props} />
   );
 }
 
@@ -54,7 +43,7 @@ export function IconTile({
     <div
       aria-hidden="true"
       className={cn(
-        "flex size-9 shrink-0 items-center justify-center rounded-xl bg-foreground/[0.06] text-muted-foreground",
+        "flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-muted text-secondary-ink",
         className,
       )}
       {...props}
@@ -97,13 +86,9 @@ export function ShellHeader({
     >
       {icon && <IconTile icon={icon} />}
       <div className={cn("min-w-0 flex-1", !icon && "ps-2")}>
-        <Heading className="truncate text-[0.9375rem] font-medium">
-          {title}
-        </Heading>
+        <Heading className="truncate text-sm font-medium">{title}</Heading>
         {subtitle && (
-          <p className="truncate text-[0.8125rem] text-muted-foreground">
-            {subtitle}
-          </p>
+          <p className="truncate text-xs text-muted-foreground">{subtitle}</p>
         )}
       </div>
       {aside && <div className="flex shrink-0 items-center gap-2">{aside}</div>}

@@ -33,8 +33,7 @@ type ReviewRow = {
 const keep = "keep";
 const root = "root";
 const folderPrefix = "folder:";
-const fieldClass =
-  "w-full min-w-0 rounded-md border border-input bg-background px-2.5 py-1.5 text-sm text-foreground outline-none focus-visible:border-ring disabled:opacity-60";
+const fieldClass = "form-control w-full text-sm";
 
 function tagLines(text: string) {
   return text
@@ -171,9 +170,9 @@ export function GalleryAnalysisReviewDialog({
       open
     >
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/55" />
+        <Dialog.Backdrop className="fixed inset-0 z-40 bg-overlay/60" />
         <Dialog.Popup
-          className="fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-1.5rem)] w-[calc(100%-1.5rem)] max-w-3xl -translate-1/2 flex-col overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-xl outline-none"
+          className="fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-1.5rem)] w-[calc(100%-1.5rem)] max-w-3xl -translate-1/2 flex-col overflow-hidden rounded-lg border border-border-strong bg-popover text-popover-foreground outline-none"
           finalFocus={finalFocus}
           initialFocus={closeButton}
         >

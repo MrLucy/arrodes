@@ -138,10 +138,10 @@ export function ModelConfigForm({
                   {icon ? (
                     <img
                       alt=""
-                      className="shrink-0 object-contain"
-                      height={20}
+                      className="size-6 shrink-0 rounded-xs bg-white object-contain p-0.5"
+                      height={24}
                       src={icon}
-                      width={20}
+                      width={24}
                     />
                   ) : choice === "dashscope" ? (
                     <AudioLines

@@ -30,7 +30,7 @@ export function NotchPanelPage() {
   }, [content]);
 
   return (
-    <main className="min-h-dvh bg-black">
+    <main className="min-h-dvh bg-overlay" data-theme="dark">
       <div hidden={activePanel !== "upload-file"}>
         <TopUploadFilePanel nativeDrop />
       </div>

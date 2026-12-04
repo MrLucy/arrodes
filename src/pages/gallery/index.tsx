@@ -609,7 +609,7 @@ export function GalleryPage() {
           </h1>
 
           <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5">
-            <div className="flex h-7 w-36 min-w-0 items-center gap-1 rounded-lg border border-border bg-muted/25 pr-1 pl-2 text-muted-foreground focus-within:border-ring">
+            <div className="flex h-7 w-36 min-w-0 items-center gap-1 rounded-md border border-input bg-card pr-1 pl-2 text-muted-foreground focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/50">
               <Search
                 aria-hidden="true"
                 className="size-4 shrink-0 stroke-[1.5]"

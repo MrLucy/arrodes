@@ -7,7 +7,7 @@ export function UserMessage({ content }: { content: string }) {
     <div className="group/user-message flex min-w-0 max-w-full flex-col items-end gap-0.5">
       <div
         dir="auto"
-        className="max-w-full rounded-2xl rounded-ee-md bg-surface-raised px-3.5 py-2 text-sm leading-relaxed"
+        className="max-w-full rounded-lg rounded-ee-sm border border-border bg-card px-3.5 py-2 text-sm leading-relaxed"
       >
         <ChatMarkdown content={content} preserveLineBreaks />
       </div>

@@ -26,6 +26,7 @@ export function RecordingWaveform({
     const media = audio.current;
     if (!element || !context || !media) return;
 
+    const color = getComputedStyle(element).color;
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let levels: WaveformLevels | undefined;
     let energy = 0;
@@ -35,7 +36,7 @@ export function RecordingWaveform({
     function draw() {
       if (!context || !media) return;
       if (!playing || motion.matches || !levels) {
-        paintVoiceWaveform(context, { energy: 0.4, card: true });
+        paintVoiceWaveform(context, { energy: 0.4, color, card: true });
         return;
       }
 
@@ -43,7 +44,7 @@ export function RecordingWaveform({
       const index = Math.floor(time / levels.windowMs);
       const target = voiceEnergy((levels.rms[index] ?? 0) / 32_768);
       energy += (target - energy) * (target > energy ? 0.4 : 0.2);
-      paintVoiceWaveform(context, { time, energy, card: true });
+      paintVoiceWaveform(context, { time, energy, color, card: true });
     }
 
     function animate() {

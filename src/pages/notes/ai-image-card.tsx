@@ -35,7 +35,6 @@ export function NoteAiImageCard({ image }: { image: NoteChatImage }) {
       className="notes-image-card"
       data-state={decoded ? "ready" : waiting ? "waiting" : "ended"}
     >
-      <div aria-hidden="true" className="notes-image-card-wash" />
       {image.status === "ready" && preview !== "failed" && (
         <img
           alt="AI 生成的图片"

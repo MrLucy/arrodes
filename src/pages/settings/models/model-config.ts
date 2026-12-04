@@ -2,7 +2,7 @@ import anthropicIcon from "@/assets/images/model/anthropic.png";
 import openaiIcon from "@/assets/images/model/openai.png";
 
 export const modelInputClassName =
-  "h-8 w-full min-w-0 rounded-md border border-input bg-background px-2.5 font-mono text-xs text-foreground outline-none placeholder:font-sans placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/35 disabled:opacity-50";
+  "form-control min-h-10 w-full font-mono text-sm placeholder:font-sans pointer-coarse:min-h-11";
 
 export const protocols = {
   openai: {

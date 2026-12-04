@@ -169,7 +169,7 @@ export function WhiteboardPage() {
   return (
     <section
       aria-label="白板"
-      className="whiteboard-editor relative size-full min-h-0 overflow-hidden rounded-md"
+      className="whiteboard-editor relative size-full min-h-0 overflow-hidden"
       data-empty={!editor || undefined}
       data-whiteboard-fullscreen={fullscreen.active || undefined}
       data-has-boards={boards.length > 0 || undefined}

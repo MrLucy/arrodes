@@ -56,9 +56,9 @@ export function ChatHistoryDrawer({
         <span className="hidden @md:inline">历史对话</span>
       </Drawer.Trigger>
       <Drawer.Portal>
-        <Drawer.Backdrop className="fixed inset-0 z-50 bg-black/35 transition-opacity duration-200 data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none" />
+        <Drawer.Backdrop className="fixed inset-0 z-50 bg-overlay/55 transition-opacity duration-200 data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none" />
         <Drawer.Viewport className="pointer-events-none fixed inset-0 z-50 flex justify-end">
-          <Drawer.Popup className="pointer-events-auto flex h-full w-full max-w-88 flex-col border-s border-border bg-background text-foreground shadow-xl outline-none [translate:var(--drawer-swipe-movement-x,0px)] transition-[translate] duration-200 ease-out data-swiping:transition-none data-starting-style:translate-x-full data-ending-style:translate-x-full motion-reduce:transition-none">
+          <Drawer.Popup className="pointer-events-auto flex h-full w-full max-w-88 flex-col border-s border-border bg-card text-foreground outline-none [translate:var(--drawer-swipe-movement-x,0px)] transition-[translate] duration-200 ease-out data-swiping:transition-none data-starting-style:translate-x-full data-ending-style:translate-x-full motion-reduce:transition-none">
             <Drawer.Content className="flex min-h-0 flex-1 flex-col">
               <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border px-4">
                 <Drawer.Title className="text-base font-semibold">
@@ -153,7 +153,7 @@ export function ChatHistoryDrawer({
                           {selected && (
                             <Check
                               aria-hidden="true"
-                              className="mt-0.5 size-4 shrink-0 text-primary"
+                              className="mt-0.5 size-4 shrink-0 text-muted-foreground"
                             />
                           )}
                         </button>

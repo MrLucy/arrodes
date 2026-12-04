@@ -105,7 +105,7 @@ export function ChatThread({ messages }: { messages: ThreadMessage[] }) {
         "flex size-7 shrink-0 items-center justify-center rounded-full",
         user
           ? "bg-surface-raised text-muted-foreground"
-          : "bg-primary/10 text-primary",
+          : "border border-border bg-card text-secondary-ink",
       )}
     >
       {user ? (

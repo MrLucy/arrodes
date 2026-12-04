@@ -1,15 +1,3 @@
-const colors = [
-  [0, "#ff36b6"],
-  [0.16, "#ff4d42"],
-  [0.31, "#ffae47"],
-  [0.46, "#82ede8"],
-  [0.56, "#4d99ff"],
-  [0.66, "#af81ff"],
-  [0.8, "#51ebbd"],
-  [0.92, "#47bcff"],
-  [1, "#fa4e7a"],
-] as const;
-
 const noiseFloorDb = -54;
 const fullHeightDb = -14;
 
@@ -28,11 +16,13 @@ export function paintVoiceWaveform(
   {
     time = 0,
     energy,
+    color,
     bands,
     card = false,
   }: {
     time?: number;
     energy: number;
+    color: string;
     bands?: Float32Array;
     card?: boolean;
   },
@@ -61,18 +51,8 @@ export function paintVoiceWaveform(
   const secondaryPeak = 0.72 + 0.06 * Math.sin(phase * 5.1);
   const rows = Math.ceil((rise * energy) / rowGap);
 
+  context.fillStyle = color;
   for (let row = 0; row <= rows; row++) {
-    const rowShift = row * 0.014;
-    const shift = (drift * 0.06 + rowShift) * energy * spread;
-    const palette = context.createLinearGradient(
-      left + shift,
-      0,
-      left + spread + shift,
-      0,
-    );
-    for (const [offset, color] of colors) palette.addColorStop(offset, color);
-    context.fillStyle = palette;
-
     for (let column = 0; column < columns; column++) {
       const position = (column + (row % 2 ? 0.75 : 0.25)) / columns;
       const band = bands ? bands[Math.round(position * (bands.length - 1))] : 0;
@@ -101,6 +81,7 @@ export function paintVoiceWaveform(
       context.fillRect(x - size / 2, y - size / 2, size, size);
     }
   }
+  context.globalAlpha = 1;
 }
 
 export function drawVoiceWaveform(
@@ -111,6 +92,7 @@ export function drawVoiceWaveform(
   const context = canvas.getContext("2d");
   if (!context) return () => {};
 
+  const color = getComputedStyle(canvas).color;
   const samples = new Float32Array(analyser.fftSize);
   const frequencies = new Uint8Array(analyser.frequencyBinCount);
   const bands = new Float32Array(20);
@@ -148,7 +130,7 @@ export function drawVoiceWaveform(
     }
 
     const energy = motion.matches || level < 0.01 ? 0 : level;
-    paintVoiceWaveform(context, { time, energy, bands, card });
+    paintVoiceWaveform(context, { time, energy, color, bands, card });
     frame = requestAnimationFrame(paint);
   }
 

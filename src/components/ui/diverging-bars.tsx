@@ -79,14 +79,14 @@ const defaultLabels: DivergingBarsLabels = {
   columnTotal: (total) => `total ${total}`,
 };
 
-// Validated for both themes: blue, teal, purple, ochre, indigo, cyan.
 const palette = [
-  "var(--brand)",
-  "#1a9e8c",
-  "#bf5af2",
-  "#b8862b",
-  "#5e5ce6",
-  "#30b0c7",
+  "var(--chart-1)",
+  "var(--chart-2)",
+  "var(--chart-3)",
+  "var(--chart-4)",
+  "var(--chart-5)",
+  "var(--chart-6)",
+  "var(--chart-7)",
 ];
 const PAD = { top: 10, right: 34, bottom: 22, left: 0 };
 const UP_H = 150;
@@ -499,7 +499,7 @@ export function DivergingBars({
                   initial={fromKeyboard ? false : { opacity: 0, scale: 0.97 }}
                   animate={{ opacity: 1, scale: 1, transition: enter }}
                   exit={{ opacity: 0, transition: exit }}
-                  className="pointer-events-none absolute top-0 z-10 min-w-40 rounded-xl bg-surface-raised px-3 py-2 text-xs"
+                  className="pointer-events-none absolute top-0 z-10 min-w-40 rounded-md border border-border-strong bg-popover px-3 py-2 text-xs"
                   style={
                     tipRight
                       ? {

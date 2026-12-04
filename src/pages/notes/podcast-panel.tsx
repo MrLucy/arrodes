@@ -420,9 +420,6 @@ function PodcastPlayer({
 
   return (
     <>
-      <div aria-hidden="true" className="notes-podcast-ambient">
-        {coverSrc && <img alt="" key={coverSrc} src={coverSrc} />}
-      </div>
       <div className="notes-podcast-scroll" data-playing={playing}>
         <div className="notes-podcast-content">
           <audio

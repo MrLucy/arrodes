@@ -22,7 +22,7 @@ const headerActionClassName =
   "grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sidebar-ring disabled:bg-transparent disabled:text-muted-foreground disabled:opacity-50";
 
 const sidebarActionClassName =
-  "flex min-h-8 w-full items-center gap-2.5 rounded-lg px-3 text-left hover:bg-sidebar-accent/65 hover:text-sidebar-accent-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sidebar-ring";
+  "flex min-h-8 w-full items-center gap-2.5 rounded-md px-2.5 text-left hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sidebar-ring";
 
 function SidebarGroup({
   title,
@@ -37,7 +37,7 @@ function SidebarGroup({
     <div>
       <h2
         id={headingId}
-        className="px-3 pb-1 text-xs font-medium text-muted-foreground"
+        className="sr-only pb-1 px-2.5 text-xs font-medium tracking-[0.02em] text-muted-foreground sm:not-sr-only"
       >
         {title}
       </h2>
@@ -75,16 +75,16 @@ const AppSidebar = ({ inSettings }: { inSettings: boolean }) => {
     <aside
       aria-label={inSettings ? "Arrodes 设置" : "Arrodes 工作台"}
       data-tauri-drag-region
-      className="flex w-36 shrink-0 flex-col  bg-sidebar pb-3 text-sidebar-foreground sm:w-48"
+      className="flex w-14 shrink-0 flex-col border-e border-sidebar-border bg-sidebar pb-3 text-sidebar-foreground sm:w-44 lg:w-48"
     >
       <div
         data-tauri-drag-region
-        className="mb-1 flex h-9 shrink-0 items-center justify-end px-2 sm:px-3"
+        className="mb-2 flex h-10 shrink-0 items-center justify-center px-2 min-[800px]:justify-end sm:px-3"
       >
         {!inSettings && (
           <Link
             aria-label="设置"
-            className={`${headerActionClassName} -me-1.5`}
+            className={headerActionClassName}
             title="设置"
             to="/settings/appearance"
           >
@@ -103,7 +103,7 @@ const AppSidebar = ({ inSettings }: { inSettings: boolean }) => {
                 aria-hidden="true"
                 className="size-4 shrink-0 stroke-[1.75]"
               />
-              返回工作台
+              <span className="sr-only sm:not-sr-only">返回工作台</span>
             </Link>
           </div>
         </div>
@@ -179,7 +179,7 @@ const AppSidebar = ({ inSettings }: { inSettings: boolean }) => {
                 aria-hidden="true"
                 className="size-4 shrink-0 stroke-[1.75]"
               />
-              打开配置目录
+              <span className="sr-only sm:not-sr-only">打开配置目录</span>
             </button>
           </div>
         </div>

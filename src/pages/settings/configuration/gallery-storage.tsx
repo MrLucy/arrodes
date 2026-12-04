@@ -138,7 +138,7 @@ export function GalleryStorageSettings() {
               </Button>
               <Button
                 aria-describedby="gallery-directory-help"
-                className="bg-transparent px-2 transition-colors dark:bg-transparent"
+                className="px-2 transition-colors"
                 disabled={!desktop || busy}
                 onClick={() => void run("choose_gallery_directory")}
                 size="sm"

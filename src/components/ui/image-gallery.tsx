@@ -57,7 +57,7 @@ const gap = 12;
 const menuItem =
   "flex h-8 cursor-default items-center gap-2 rounded-md px-2 text-sm outline-none data-disabled:opacity-50 data-highlighted:bg-accent data-highlighted:text-accent-foreground [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:stroke-[1.65]";
 const menuPopup =
-  "w-40 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg outline-none";
+  "w-40 rounded-lg border border-border-strong bg-popover p-1 text-popover-foreground outline-none";
 
 function GalleryTile<T extends GalleryImage>({
   image,

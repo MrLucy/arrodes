@@ -24,7 +24,7 @@ export function PromptSuggestions({
     <ul
       aria-label="示例问题"
       role="list"
-      className="grid w-full grid-cols-1 gap-2 @lg:grid-cols-3"
+      className="grid w-full grid-cols-1 gap-2 @md:grid-cols-2 @3xl:grid-cols-3"
     >
       {data.map((suggestion) => (
         <li key={suggestion.id}>
@@ -32,7 +32,7 @@ export function PromptSuggestions({
             type="button"
             onClick={() => onSelect(suggestion.prompt)}
             disabled={disabled}
-            className="group flex h-full w-full items-center gap-2.5 rounded-xl bg-surface p-2 pe-3 text-start transition-colors enabled:cursor-pointer enabled:hover:bg-surface-raised focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60"
+            className="group flex h-full w-full items-center gap-3 rounded-lg border border-border bg-card p-3 text-start transition-colors enabled:cursor-pointer enabled:hover:border-border-strong enabled:hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60"
           >
             <IconTile icon={suggestion.icon} />
             <span className="min-w-0 flex-1">

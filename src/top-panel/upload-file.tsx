@@ -41,7 +41,7 @@ type UploadedFile = {
 };
 
 const focusOutline =
-  "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#7faaff]";
+  "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring";
 const effectLayer =
   "pointer-events-none absolute inset-0 -z-1 rounded-[inherit]";
 const fileTypeIcons = new Map([
@@ -322,7 +322,7 @@ function TopUploadFilePanel({
       <section
         ref={panel}
         aria-label="文件上传"
-        className="group/upload-panel relative isolate mx-auto grid min-h-[88px] w-full max-w-[520px] grid-cols-1 rounded-[13px] border border-dashed border-[#303030] text-center text-[#ebebeb] scheme-dark transition-[border-color] duration-180 ease-[ease] data-[dragging=true]:border-[#5c5c5c] motion-reduce:transition-none"
+        className="group/upload-panel relative isolate mx-auto grid min-h-[88px] w-full max-w-[520px] grid-cols-1 rounded-lg border border-dashed border-border-strong bg-card text-center text-foreground transition-[border-color] duration-180 ease-[ease] data-[dragging=true]:border-ring motion-reduce:transition-none"
         data-dragging={dragging}
         onDragEnter={handleDragEnter}
         onDragOver={handleDragOver}
@@ -356,7 +356,7 @@ function TopUploadFilePanel({
           onClick={() => void openPicker()}
         >
           <span
-            className="mb-1 grid size-[27px] place-items-center rounded-[8px] border border-[#242424] bg-[#090909] text-[#b5b5b5] transition-[border-color,color,translate] duration-180 ease-[ease] group-[:hover]/upload-target:-translate-y-px group-[:hover]/upload-target:border-[#484848] group-[:hover]/upload-target:text-white group-data-[dragging=true]/upload-panel:-translate-y-px group-data-[dragging=true]/upload-panel:border-[#484848] group-data-[dragging=true]/upload-panel:text-white motion-reduce:transition-none"
+            className="mb-1 grid size-[27px] place-items-center rounded-md border border-border bg-muted text-secondary-ink transition-[border-color,color,translate] duration-180 ease-[ease] group-[:hover]/upload-target:-translate-y-px group-[:hover]/upload-target:border-border-tertiary group-[:hover]/upload-target:text-foreground group-data-[dragging=true]/upload-panel:-translate-y-px group-data-[dragging=true]/upload-panel:border-border-tertiary group-data-[dragging=true]/upload-panel:text-foreground motion-reduce:transition-none"
             aria-hidden="true"
           >
             {pending ? (
@@ -370,7 +370,7 @@ function TopUploadFilePanel({
           </span>
           <span
             id={hintId}
-            className="mt-0.5 max-w-full truncate text-[10px]/[14px] text-[#999] data-[error=true]:text-[#ffabab]"
+            className="mt-0.5 max-w-full truncate text-[10px]/[14px] text-muted-foreground data-[error=true]:text-destructive"
             data-error={Boolean(error)}
             role={error ? "alert" : undefined}
             title={error || undefined}
@@ -394,7 +394,7 @@ function TopUploadFilePanel({
         tabIndex={files.length ? 0 : undefined}
       >
         {files.length === 0 && (
-          <li className="grid w-full place-items-center text-[11px] text-[#828282]">
+          <li className="grid w-full place-items-center text-[11px] text-muted-foreground">
             暂无文件
           </li>
         )}
@@ -403,11 +403,11 @@ function TopUploadFilePanel({
           return (
             <li
               key={entry.id}
-              className="group/file-card relative flex h-[60px] w-[62px] flex-none flex-col items-center justify-center gap-1 rounded-[10px] border border-[#2b2b2b] bg-[#111] px-[5px] text-[#dedede]"
+              className="group/file-card relative flex h-[60px] w-[62px] flex-none flex-col items-center justify-center gap-1 rounded-md border border-border bg-card px-[5px] text-foreground"
               title={`${name} · ${formatFileSize(size)}`}
             >
               <span
-                className="relative grid size-9 flex-none place-items-center rounded-[5px] text-[#b1c5e9]"
+                className="relative grid size-9 flex-none place-items-center rounded-xs text-secondary-ink"
                 aria-hidden="true"
               >
                 {entry.preview || isImageFile(name) ? (
@@ -425,7 +425,7 @@ function TopUploadFilePanel({
                   <img
                     src={entry.preview}
                     alt=""
-                    className="absolute inset-0 m-auto size-[27px] rounded-[inherit] bg-[#111] object-cover"
+                    className="absolute inset-0 m-auto size-[27px] rounded-[inherit] bg-card object-cover"
                     loading="lazy"
                     draggable={false}
                     onError={(event) => {
@@ -439,7 +439,7 @@ function TopUploadFilePanel({
               </span>
               <button
                 type="button"
-                className={`absolute top-0.5 right-0.5 grid size-5 cursor-pointer place-items-center rounded-[5px] bg-[#262626] text-[#e1e1e1] opacity-0 [:hover]:bg-[#414141] group-[:hover]/file-card:opacity-100 group-focus-within/file-card:opacity-100 ${focusOutline}`}
+                className={`absolute top-0.5 right-0.5 grid size-5 cursor-pointer place-items-center rounded-xs bg-accent text-foreground opacity-0 hover:bg-surface-high group-[:hover]/file-card:opacity-100 group-focus-within/file-card:opacity-100 ${focusOutline}`}
                 aria-label={`移除 ${name}`}
                 title={`移除 ${name}`}
                 onClick={() => removeFile(entry)}

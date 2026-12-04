@@ -4,25 +4,9 @@
   width: clamp(9.5rem, 34dvh, 11rem);
   aspect-ratio: 1;
   flex-shrink: 0;
-  border: 2px solid transparent;
+  border: 1px solid var(--border-strong);
   border-radius: 50%;
-  background:
-    radial-gradient(circle at 50% 38%, var(--muted) 0%, var(--popover) 66%)
-      padding-box,
-    conic-gradient(
-        from -25deg,
-        #a33c67,
-        #b95341 18%,
-        #99a04b 34%,
-        #388b66 51%,
-        #318399 65%,
-        #514199 81%,
-        #a33c67
-      )
-      border-box;
-  box-shadow:
-    inset 0 0 0 1px var(--border),
-    0 7px 16px rgb(0 0 0 / 24%);
+  background: var(--muted);
 }
 
 .gallery-color-swatch {
@@ -35,15 +19,7 @@
   transform: translate(-50%, -50%);
   border: 1px solid var(--border);
   border-radius: 50%;
-  background: radial-gradient(
-    circle at 36% 23%,
-    color-mix(in srgb, var(--swatch-color) 88%, white),
-    var(--swatch-color) 60%,
-    color-mix(in srgb, var(--swatch-color) 81%, #18131e)
-  );
-  box-shadow:
-    inset 0 -1px 2px rgb(0 0 0 / 15%),
-    0 3px 6px rgb(0 0 0 / 34%);
+  background: var(--swatch-color);
   cursor: pointer;
 }
 
@@ -76,10 +52,10 @@
   width: 0.875rem;
   aspect-ratio: 1;
   place-items: center;
-  border: 1px solid var(--primary-foreground);
+  border: 1px solid var(--border-strong);
   border-radius: 50%;
-  background: var(--primary);
-  color: var(--primary-foreground);
+  background: var(--card);
+  color: var(--foreground);
   pointer-events: none;
 }
 

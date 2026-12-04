@@ -89,9 +89,9 @@ export function GalleryAIButton({
         open={choices.length > 0}
       >
         <Dialog.Portal>
-          <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/55" />
+          <Dialog.Backdrop className="fixed inset-0 z-40 bg-overlay/60" />
           <Dialog.Popup
-            className="fixed top-1/2 left-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-sm -translate-1/2 overflow-y-auto rounded-xl border border-border bg-popover p-5 text-popover-foreground shadow-xl outline-none"
+            className="fixed top-1/2 left-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-sm -translate-1/2 overflow-y-auto rounded-lg border border-border-strong bg-popover p-5 text-popover-foreground outline-none"
             finalFocus={trigger}
           >
             <Dialog.Title className="text-base font-semibold">

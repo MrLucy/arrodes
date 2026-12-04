@@ -8,8 +8,8 @@ import { getTheme, setTheme, type Theme } from "@/lib/theme";
 import { SettingsPage } from "../settings-page";
 
 const themes = [
-  { value: "light", label: "明亮" },
-  { value: "dark", label: "黑暗" },
+  { value: "dark", label: "深色" },
+  { value: "light", label: "浅色" },
 ] as const;
 
 export function AppearancePage() {
@@ -17,13 +17,16 @@ export function AppearancePage() {
 
   return (
     <SettingsPage description="选择应用的外观主题。" title="主题设置">
-      <section aria-labelledby="theme-mode-heading" className="space-y-2">
-        <h2 className="text-sm font-medium" id="theme-mode-heading">
+      <section
+        aria-labelledby="theme-mode-heading"
+        className="flex flex-col gap-3"
+      >
+        <h2 className="text-card-title" id="theme-mode-heading">
           主题模式
         </h2>
         <ToggleGroup
           aria-labelledby="theme-mode-heading"
-          className="grid max-w-md grid-cols-2 gap-2"
+          className="grid max-w-md grid-cols-2 gap-3"
           value={[theme]}
           onValueChange={([nextTheme]) => {
             if (!nextTheme) return;
@@ -33,7 +36,7 @@ export function AppearancePage() {
         >
           {themes.map(({ value, label }) => (
             <Toggle
-              className="settings-card group/theme flex min-w-0 cursor-pointer flex-col gap-2 p-2 text-left motion-safe:transition-colors hover:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-pressed:border-primary data-pressed:ring-1 data-pressed:ring-primary @min-[24rem]/settings:p-3"
+              className="settings-card group/theme flex min-w-0 cursor-pointer flex-col gap-2 p-2 text-left motion-safe:transition-colors hover:border-border-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-pressed:border-border-strong data-pressed:bg-muted @min-[24rem]/settings:p-3"
               key={value}
               value={value}
             >
@@ -41,7 +44,7 @@ export function AppearancePage() {
               <span className="flex items-center gap-2 text-sm/5 font-medium">
                 <span
                   aria-hidden="true"
-                  className="grid size-4 place-items-center rounded-full border border-input bg-muted group-data-pressed/theme:border-primary group-data-pressed/theme:bg-primary group-data-pressed/theme:text-primary-foreground"
+                  className="grid size-4 place-items-center rounded-full border border-input bg-muted group-data-pressed/theme:border-border-strong group-data-pressed/theme:text-foreground"
                 >
                   <Check className="invisible size-3 group-data-pressed/theme:visible" />
                 </span>
@@ -59,8 +62,8 @@ function ThemePreview({ theme }: { theme: Theme }) {
   return (
     <span
       aria-hidden="true"
-      data-theme-preview={theme}
-      className="grid aspect-3/2 w-full grid-cols-[1fr_3fr] gap-1.5 rounded-lg border bg-background p-1.5"
+      data-theme={theme}
+      className="grid aspect-3/2 w-full grid-cols-[1fr_3fr] gap-1.5 rounded-md border bg-background p-1.5"
     >
       <span className="flex flex-col justify-evenly rounded-sm border border-sidebar-border bg-sidebar px-[18%]">
         {Array.from({ length: 6 }, (_, index) => (

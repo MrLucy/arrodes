@@ -111,7 +111,7 @@ export function WhiteboardContentPicker({
             </Button>
           ))}
         </div>
-        <label className="flex items-center gap-2 rounded-md border border-input bg-background px-2.5 text-sm focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/35">
+        <label className="flex items-center gap-2 rounded-md border border-input bg-card px-2.5 text-sm focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/50">
           <Search
             aria-hidden="true"
             className="size-4 shrink-0 text-muted-foreground"

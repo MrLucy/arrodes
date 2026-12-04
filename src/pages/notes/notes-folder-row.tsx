@@ -96,7 +96,7 @@ export function NoteDirectoryMenu({
         <ContextMenu.Positioner className="z-30">
           <ContextMenu.Popup
             aria-label={`${name}操作`}
-            className="min-w-36 rounded-md border border-border bg-popover p-1 text-xs text-popover-foreground shadow-md outline-none"
+            className="min-w-36 rounded-md border border-border-strong bg-popover p-1 text-xs text-popover-foreground outline-none"
             finalFocus={() => {
               if (menuAction.current === "create-folder") return false;
               if (menuAction.current === "delete-folder")
@@ -276,9 +276,9 @@ export function NewNoteFolderDialog({
       }}
     >
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/55" />
+        <Dialog.Backdrop className="fixed inset-0 z-40 bg-overlay/60" />
         <Dialog.Popup
-          className="fixed top-1/2 left-1/2 z-50 w-[calc(100%-2rem)] max-w-xs -translate-1/2 rounded-xl border border-border bg-popover p-4 text-popover-foreground shadow-xl outline-none"
+          className="fixed top-1/2 left-1/2 z-50 w-[calc(100%-2rem)] max-w-xs -translate-1/2 rounded-lg border border-border-strong bg-popover p-4 text-popover-foreground outline-none"
           finalFocus={returnFocus}
           initialFocus={input}
         >
@@ -296,7 +296,7 @@ export function NewNoteFolderDialog({
               aria-describedby={error ? errorId : undefined}
               aria-invalid={Boolean(error)}
               autoComplete="off"
-              className="h-8 w-full rounded-md border border-input bg-background px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/35"
+              className="form-control min-h-10 w-full text-base pointer-coarse:min-h-11"
               id={inputId}
               name="name"
               onChange={() => setError("")}

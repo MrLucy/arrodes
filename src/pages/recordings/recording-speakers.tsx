@@ -43,8 +43,8 @@ export function RecordingSpeakers({
         编辑说话人
       </Dialog.Trigger>
       <Dialog.Portal keepMounted>
-        <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/55 motion-safe:transition-opacity motion-safe:duration-200 motion-safe:data-ending-style:opacity-0 motion-safe:data-starting-style:opacity-0" />
-        <Dialog.Popup className="fixed inset-y-0 right-0 z-50 flex w-[calc(100%-2rem)] max-w-sm flex-col border-l border-border bg-background text-foreground shadow-xl outline-none motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out motion-safe:data-ending-style:translate-x-full motion-safe:data-starting-style:translate-x-full">
+        <Dialog.Backdrop className="fixed inset-0 z-40 bg-overlay/60 motion-safe:transition-opacity motion-safe:duration-200 motion-safe:data-ending-style:opacity-0 motion-safe:data-starting-style:opacity-0" />
+        <Dialog.Popup className="fixed inset-y-0 right-0 z-50 flex w-[calc(100%-2rem)] max-w-sm flex-col border-l border-border bg-card text-foreground outline-none motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out motion-safe:data-ending-style:translate-x-full motion-safe:data-starting-style:translate-x-full">
           <header className="flex shrink-0 items-start justify-between gap-3 border-b border-border p-4">
             <div className="space-y-1">
               <Dialog.Title className="text-base font-semibold">
@@ -76,7 +76,7 @@ export function RecordingSpeakers({
                 </label>
                 <input
                   autoComplete="off"
-                  className="h-7 min-w-0 rounded-md border border-input bg-background px-2 text-xs focus-visible:outline-2"
+                  className="form-control h-8 px-2 py-1 text-xs"
                   defaultValue={recording.speakerNames?.[speakerId] ?? ""}
                   id={`speaker-name-${speakerId}`}
                   maxLength={40}

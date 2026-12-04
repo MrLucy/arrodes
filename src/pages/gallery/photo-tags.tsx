@@ -146,9 +146,9 @@ export function PhotoTags({
           </p>
         )}
         <Dialog.Portal>
-          <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/55" />
+          <Dialog.Backdrop className="fixed inset-0 z-40 bg-overlay/60" />
           <Dialog.Popup
-            className="fixed top-1/2 left-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-sm -translate-1/2 overflow-y-auto rounded-xl border border-border bg-popover p-5 text-popover-foreground shadow-xl outline-none"
+            className="fixed top-1/2 left-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-sm -translate-1/2 overflow-y-auto rounded-lg border border-border-strong bg-popover p-5 text-popover-foreground outline-none"
             finalFocus={() =>
               triggerId
                 ? (document.getElementById(triggerId) ?? addButton.current)
@@ -166,7 +166,7 @@ export function PhotoTags({
               <input
                 ref={input}
                 aria-describedby={error ? `${id}-error` : undefined}
-                className="h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/35"
+                className="form-control min-h-10 w-full text-base pointer-coarse:min-h-11"
                 id={`${id}-name`}
                 onChange={(event) => {
                   setName(event.target.value);

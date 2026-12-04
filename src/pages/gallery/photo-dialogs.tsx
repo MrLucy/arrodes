@@ -11,9 +11,9 @@ type DeletePhotosDialogProps = {
   onDelete: () => void;
 };
 
-const backdrop = "fixed inset-0 z-40 bg-black/55";
+const backdrop = "fixed inset-0 z-40 bg-overlay/60";
 const popup =
-  "fixed top-1/2 left-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-sm -translate-1/2 overflow-y-auto rounded-xl border border-border bg-popover p-5 text-popover-foreground shadow-xl outline-none";
+  "fixed top-1/2 left-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-sm -translate-1/2 overflow-y-auto rounded-lg border border-border-strong bg-popover p-5 text-popover-foreground outline-none";
 
 export function DeletePhotosDialog({
   deleting,

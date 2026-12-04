@@ -36,7 +36,7 @@ export function WhiteboardControls({
   return (
     <div
       aria-label="白板管理"
-      className="flex h-8 max-w-full min-w-0 items-center gap-0.5 rounded-lg border bg-card px-0.5 text-card-foreground shadow-sm"
+      className="flex h-8 max-w-full min-w-0 items-center gap-0.5 rounded-lg border bg-card px-0.5 text-card-foreground"
       role="group"
     >
       {editing ? (

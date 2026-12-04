@@ -1,8 +1,4 @@
 .notes-ai-composer {
-  --composer-surface: color-mix(in oklch, var(--background) 35%, var(--card));
-  --composer-control: color-mix(in oklch, var(--muted) 80%, var(--card));
-  --composer-line: color-mix(in oklch, var(--foreground) 9%, transparent);
-
   position: relative;
   isolation: isolate;
   display: flex;
@@ -12,14 +8,14 @@
   margin: 0 0.625rem 0.75rem;
   padding: 0.6875rem 0.625rem 0.625rem;
   overflow: hidden;
-  border: 1px solid var(--composer-line);
-  border-radius: 1.25rem;
-  background: var(--composer-surface);
-  box-shadow: 0 3px 12px rgb(0 0 0 / 7%);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--muted);
 }
 
 .notes-ai-composer:focus-within {
-  border-color: color-mix(in oklch, var(--ring) 68%, var(--composer-line));
+  border-color: var(--ring);
+  outline: 2px solid color-mix(in srgb, var(--ring) 50%, transparent);
 }
 
 .notes-ai-input {
@@ -57,9 +53,9 @@
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--composer-line);
-  border-radius: 0.4375rem;
-  background: var(--composer-control);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--card);
   color: var(--foreground);
   cursor: pointer;
 }
@@ -76,11 +72,7 @@
 
 .notes-ai-control:hover:enabled,
 .notes-ai-control[data-active="true"] {
-  background: color-mix(
-    in oklch,
-    var(--foreground) 12%,
-    var(--composer-control)
-  );
+  background: var(--accent);
 }
 
 .notes-ai-send:enabled {
@@ -90,10 +82,12 @@
 }
 
 .notes-ai-send:hover:enabled {
-  background: color-mix(in oklch, var(--primary) 84%, var(--background));
+  background: var(--primary-hover);
+  color: var(--primary-hover-foreground);
 }
 
 .notes-ai-waveform {
+  color: var(--link);
   position: absolute;
   z-index: 2;
   inset-inline: 0;

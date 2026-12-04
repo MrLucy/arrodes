@@ -249,9 +249,9 @@ export function GalleryScanDialog({
       open
     >
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/55" />
+        <Dialog.Backdrop className="fixed inset-0 z-40 bg-overlay/60" />
         <Dialog.Popup
-          className="fixed top-1/2 left-1/2 z-50 flex h-[calc(100dvh-3rem)] max-h-176 w-[calc(100%-2rem)] max-w-4xl -translate-1/2 flex-col overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-xl outline-none"
+          className="fixed top-1/2 left-1/2 z-50 flex h-[calc(100dvh-3rem)] max-h-176 w-[calc(100%-2rem)] max-w-4xl -translate-1/2 flex-col overflow-hidden rounded-lg border border-border-strong bg-popover text-popover-foreground outline-none"
           finalFocus={finalFocus}
           initialFocus={closeButton}
         >

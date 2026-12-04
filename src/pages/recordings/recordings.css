@@ -15,12 +15,13 @@
 .recordings-workspace {
   display: grid;
   flex: 1;
-  grid-template-columns: clamp(10rem, 25%, 12rem) minmax(0, 1fr);
+  grid-template-columns: clamp(7rem, 26%, 12rem) minmax(0, 1fr);
 }
 
 .recordings-library {
   min-width: 0;
-  padding: 0.5rem;
+  padding: 0.75rem 0.5rem;
+  background: var(--card);
   border-inline-end: 1px solid var(--border);
 }
 
@@ -148,7 +149,6 @@
 }
 
 .recordings-time {
-  font-family: "SF Mono", Consolas, monospace;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -178,13 +178,14 @@
   min-width: 0;
   flex-direction: column;
   gap: 1rem;
-  padding: 0.75rem 1rem 1rem;
+  padding: 1.5rem clamp(0.75rem, 3vw, 2rem);
 }
 
 .recording-title h2 {
-  font-size: 1.5rem;
+  font-size: 1.75rem;
   font-weight: 600;
-  line-height: 2rem;
+  letter-spacing: -0.6px;
+  line-height: 1.2;
 }
 
 .recording-title-meta {
@@ -208,14 +209,13 @@
   overflow: hidden;
   padding: 1rem;
   border: 1px solid var(--border);
-  border-radius: 1rem;
+  border-radius: var(--radius-lg);
   background: var(--card);
-  box-shadow: 0 4px 16px
-    color-mix(in oklab, var(--card-foreground) 8%, transparent);
   color: var(--card-foreground);
 }
 
 .recording-waveform {
+  color: var(--link);
   position: absolute;
   z-index: -1;
   inset: 0;
@@ -238,14 +238,15 @@
   width: 2.5rem;
   height: 2.5rem;
   place-items: center;
-  border-radius: 50%;
+  border-radius: var(--radius-md);
   background: var(--primary);
   color: var(--primary-foreground);
   cursor: pointer;
 }
 
 .recording-play:where(:enabled):hover {
-  background: color-mix(in oklab, var(--primary) 90%, transparent);
+  background: var(--primary-hover);
+  color: var(--primary-hover-foreground);
 }
 
 .recording-play:disabled {
@@ -362,7 +363,7 @@
 }
 
 .recording-transcript-message a {
-  color: var(--primary);
+  color: var(--link);
   text-decoration: underline;
   text-underline-offset: 0.18em;
 }

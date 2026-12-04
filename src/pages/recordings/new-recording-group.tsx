@@ -64,7 +64,7 @@ export function NewRecordingGroup({
                 aria-describedby={error ? "recording-group-error" : undefined}
                 aria-invalid={Boolean(error)}
                 autoComplete="off"
-                className="h-8 rounded-md border border-input px-2 focus-visible:border-ring focus-visible:outline-ring"
+                className="form-control min-h-10 text-base"
                 id="recording-group-name"
                 name="name"
                 onChange={() => setError("")}
