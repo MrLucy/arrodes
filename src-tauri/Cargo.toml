@@ -20,19 +20,25 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 base64 = "0.22"
 dunce = "1"
+hostname = "0.4"
+if-addrs = "0.15"
 image = { version = "0.25", default-features = false }
+mdns-sd = "0.22"
+rcgen = { version = "0.14", default-features = false, features = ["ring"] }
 reqwest = { version = "0.13", default-features = false, features = ["json", "multipart", "native-tls", "stream"] }
 resvg = { version = "0.50", default-features = false, features = ["text", "system-fonts", "raster-images"] }
 rusqlite = { version = "0.43", features = ["bundled"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
+socket2 = "0.6"
 tauri = { version = "~2.12.0", features = ["protocol-asset"] }
 tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2"
 tempfile = "3"
 tokio = { version = "1", features = ["sync", "time"] }
-uuid = { version = "1", features = ["v4"] }
+uuid = { version = "1", features = ["serde", "v4"] }
 
 [target.'cfg(not(target_os = "macos"))'.dependencies]
 image = { version = "0.25", default-features = false, features = ["bmp", "gif", "ico", "jpeg", "png", "tiff", "webp"] }

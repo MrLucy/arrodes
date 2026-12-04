@@ -6,7 +6,7 @@ import { useEffect, useEffectEvent, useState } from "react";
 export const supportsNotchPanel =
   isTauri() && navigator.userAgent.includes("Macintosh");
 
-type NotchInteractiveContent = "upload-file" | "voice";
+type NotchInteractiveContent = "upload-file" | "voice" | "lan-receive";
 export type NotchPanelContent = NotchInteractiveContent | "podcast";
 export type NotchPoint = [x: number, y: number];
 

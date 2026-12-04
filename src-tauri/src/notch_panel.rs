@@ -32,6 +32,7 @@ mod macos {
     const UPLOAD: u8 = 1;
     const VOICE: u8 = 2;
     const PODCAST: u8 = 3;
+    const LAN_RECEIVE: u8 = 4;
     // Yozai Medium v0.868, subset and renamed under fonts/OFL.txt.
     const DROP_CUE_FONT: &[u8] = include_bytes!("../fonts/ArrodesHandwriting-Medium.ttf");
     static APP: OnceLock<AppHandle> = OnceLock::new();
@@ -53,6 +54,7 @@ mod macos {
                 UPLOAD => Some("upload-file"),
                 VOICE => Some("voice"),
                 PODCAST => Some("podcast"),
+                LAN_RECEIVE => Some("lan-receive"),
                 _ => None,
             }
         }
@@ -69,6 +71,7 @@ mod macos {
         );
         fn arrodes_set_notch_panel(kind: u8, width: f64, height: f64) -> bool;
         fn arrodes_set_notch_podcast_playing(playing: bool);
+        fn arrodes_set_lan_receive_available(available: bool);
         fn arrodes_notch_panel_content_ready(kind: u8);
     }
 
@@ -131,10 +134,10 @@ mod macos {
         if kind == PODCAST {
             return Err("播客刘海面板由播放状态控制。".into());
         }
-        let (default_width, default_height) = if kind == VOICE {
-            (416.0, 86.0)
-        } else {
-            (550.0, 224.0)
+        let (default_width, default_height) = match kind {
+            VOICE => (416.0, 86.0),
+            LAN_RECEIVE => (348.0, 154.0),
+            _ => (550.0, 224.0),
         };
         let width = width.unwrap_or(default_width);
         let height = height.unwrap_or(default_height);
@@ -163,6 +166,7 @@ mod macos {
             "upload-file" => Ok(UPLOAD),
             "voice" => Ok(VOICE),
             "podcast" => Ok(PODCAST),
+            "lan-receive" => Ok(LAN_RECEIVE),
             _ => Err("未知的刘海面板。".into()),
         }
     }
@@ -174,6 +178,14 @@ mod macos {
         window
             .run_on_main_thread(move || unsafe { arrodes_set_notch_podcast_playing(playing) })
             .map_err(|error| error.to_string())
+    }
+
+    pub(crate) fn set_lan_receive_available(available: bool) {
+        if let Some(app) = APP.get() {
+            let _ = app.run_on_main_thread(move || unsafe {
+                arrodes_set_lan_receive_available(available)
+            });
+        }
     }
 
     pub fn mark_content_ready(window: tauri::WebviewWindow, content: &str) -> Result<(), String> {
@@ -301,6 +313,8 @@ mod macos {
 
 #[cfg(target_os = "macos")]
 pub use macos::initialize;
+#[cfg(target_os = "macos")]
+pub(crate) use macos::set_lan_receive_available;
 
 #[tauri::command]
 pub async fn set_notch_panel_visible(

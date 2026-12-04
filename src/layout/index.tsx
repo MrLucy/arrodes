@@ -1,7 +1,9 @@
 import { useLayoutEffect, useRef } from "react";
 import { Outlet, useLocation, useMatch } from "react-router";
 
+import { supportsNotchPanel } from "@/lib/notch-panel";
 import { AssistantPage } from "@/pages/assistant";
+import { LanInbox } from "@/pages/lan/inbox";
 import { UploadsPage } from "@/pages/uploads";
 
 import AppSidebar from "./sidebar";
@@ -36,6 +38,7 @@ export function AppLayout() {
           <Outlet />
         </div>
       </div>
+      {!supportsNotchPanel && <LanInbox />}
     </div>
   );
 }

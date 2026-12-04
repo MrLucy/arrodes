@@ -2,6 +2,7 @@ import { createHashRouter, redirect } from "react-router";
 
 import { AppLayout } from "@/layout";
 import { GalleryPage } from "@/pages/gallery";
+import { LanPage } from "@/pages/lan";
 import { NotFoundPage } from "@/pages/not-found";
 import { NotchPanelPage } from "@/pages/notch-panel";
 import { NotesPage } from "@/pages/notes";
@@ -9,6 +10,7 @@ import { RecordingsPage } from "@/pages/recordings";
 import { SettingsLayout } from "@/pages/settings";
 import { AppearancePage } from "@/pages/settings/appearance";
 import { ConfigurationPage } from "@/pages/settings/configuration";
+import { LanSettingsPage } from "@/pages/settings/lan";
 import { ModelConfigPage } from "@/pages/settings/models";
 
 export const router = createHashRouter([
@@ -20,6 +22,7 @@ export const router = createHashRouter([
       { index: true, element: null },
       { path: "uploads", element: null },
       { path: "gallery", Component: GalleryPage },
+      { path: "lan", Component: LanPage },
       { path: "notes", Component: NotesPage },
       { path: "recordings", Component: RecordingsPage },
       {
@@ -38,6 +41,7 @@ export const router = createHashRouter([
           },
           { path: "appearance", Component: AppearancePage },
           { path: "configuration", Component: ConfigurationPage },
+          { path: "lan", Component: LanSettingsPage },
           { path: "models", Component: ModelConfigPage },
           {
             path: "usage",

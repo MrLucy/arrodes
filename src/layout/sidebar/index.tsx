@@ -7,6 +7,7 @@ import {
   Images,
   MessageSquareText,
   Mic,
+  Network,
   NotebookPen,
   Palette,
   Presentation,
@@ -131,6 +132,11 @@ const AppSidebar = ({ inSettings }: { inSettings: boolean }) => {
                   用量统计
                 </SidebarRow>
               </SidebarGroup>
+              <SidebarGroup title="网络">
+                <SidebarRow icon={Network} to="/settings/lan">
+                  局域网
+                </SidebarRow>
+              </SidebarGroup>
             </>
           ) : (
             <>
@@ -151,6 +157,11 @@ const AppSidebar = ({ inSettings }: { inSettings: boolean }) => {
                 </SidebarRow>
                 <SidebarRow icon={Presentation} to="/whiteboard">
                   白板
+                </SidebarRow>
+              </SidebarGroup>
+              <SidebarGroup title="连接">
+                <SidebarRow icon={Network} to="/lan">
+                  局域网
                 </SidebarRow>
               </SidebarGroup>
             </>

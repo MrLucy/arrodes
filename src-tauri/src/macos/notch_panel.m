@@ -65,8 +65,10 @@ typedef void (*FileDropped)(const uint8_t *paths, size_t length, double x, doubl
 static const uint8_t UploadPanel = 1;
 static const uint8_t VoicePanel = 2;
 static const uint8_t PodcastPanel = 3;
+static const uint8_t LanReceivePanel = 4;
 static const CGSize UploadSize = {550, 224};
 static const CGSize PodcastSize = {248, 68};
+static const CGSize LanReceiveSize = {348, 154};
 static const NSTimeInterval PanelIdleTimeout = 5.0;
 static const CGSize DropCueSize = {226, 82};
 static const CGFloat DropCueTipX = 38;
@@ -95,6 +97,7 @@ static NSFont *LoadDropCueFont(const uint8_t *bytes, size_t length) {
 - (BOOL)setExpanded:(BOOL)expanded kind:(uint8_t)kind size:(CGSize)size;
 - (BOOL)showIdlePanel;
 - (void)setPodcastPlaying:(BOOL)playing;
+- (void)setLanReceiveAvailable:(BOOL)available;
 - (void)markContentReady:(uint8_t)kind;
 @end
 
@@ -130,6 +133,8 @@ static NSFont *LoadDropCueFont(const uint8_t *bytes, size_t length) {
     BOOL _dropCueAccepting;
     BOOL _focusOnShow;
     BOOL _podcastPlaying;
+    BOOL _lanReceiveAvailable;
+    BOOL _lanReceiveSuppressed;
     BOOL _mouseWasDown;
     BOOL _armedForDrag;
     NSInteger _idleDragChangeCount;
@@ -466,7 +471,7 @@ static NSFont *LoadDropCueFont(const uint8_t *bytes, size_t length) {
         return NSDragOperationNone;
     }
 
-    BOOL wasExpanded = _expanded && _kind != PodcastPanel;
+    BOOL wasExpanded = _expanded && _kind != PodcastPanel && _kind != LanReceivePanel;
     if ((!_expanded || _kind != UploadPanel) &&
         ![self setExpanded:YES kind:UploadPanel size:UploadSize]) {
         return NSDragOperationNone;
@@ -561,7 +566,7 @@ static NSFont *LoadDropCueFont(const uint8_t *bytes, size_t length) {
                                  canvas.width, canvas.height)
               display:NO];
     BOOL podcast = _kind == PodcastPanel;
-    BOOL compact = _kind == VoicePanel || podcast;
+    BOOL compact = _kind == VoicePanel || _kind == LanReceivePanel || podcast;
     CGFloat header = MAX(NSHeight(housing), 26);
     CGFloat topInset = compact ? MIN(header + 3, expanded.height * (podcast ? 0.70 : 0.55))
                                : MIN(header + 10, expanded.height / 3);
@@ -675,6 +680,9 @@ static NSFont *LoadDropCueFont(const uint8_t *bytes, size_t length) {
 }
 
 - (BOOL)showIdlePanel {
+    if (_lanReceiveAvailable && !_lanReceiveSuppressed) {
+        return [self setExpanded:YES kind:LanReceivePanel size:LanReceiveSize];
+    }
     if (_podcastPlaying) {
         return [self setExpanded:YES kind:PodcastPanel size:PodcastSize];
     }
@@ -686,13 +694,26 @@ static NSFont *LoadDropCueFont(const uint8_t *bytes, size_t length) {
     if (!_expanded || _kind == PodcastPanel) [self showIdlePanel];
 }
 
+- (void)setLanReceiveAvailable:(BOOL)available {
+    _lanReceiveAvailable = available;
+    _lanReceiveSuppressed = NO;
+    if (available && (!_expanded || _kind == PodcastPanel)) {
+        _focusOnShow = NO;
+        [self showIdlePanel];
+    } else if (!available && _kind == LanReceivePanel) {
+        [self showIdlePanel];
+    }
+}
+
 - (BOOL)setRequestedKind:(uint8_t)kind size:(CGSize)size {
     _openedForDrag = NO;
     _focusOnShow = kind != 0;
     if (kind == 0) {
+        if (_kind == LanReceivePanel) _lanReceiveSuppressed = YES;
         [self endFileDrag];
         return [self showIdlePanel];
     }
+    if (kind == LanReceivePanel) _lanReceiveSuppressed = NO;
     BOOL updated = [self setExpanded:YES kind:kind size:size];
     if (!updated) _focusOnShow = NO;
     if (updated && _focusOnShow && _content.isVisible) [self showExpandedContent];
@@ -718,6 +739,10 @@ bool arrodes_set_notch_panel(uint8_t kind, double width, double height) {
 
 void arrodes_set_notch_podcast_playing(bool playing) {
     [Panel setPodcastPlaying:playing];
+}
+
+void arrodes_set_lan_receive_available(bool available) {
+    [Panel setLanReceiveAvailable:available];
 }
 
 void arrodes_notch_panel_content_ready(uint8_t kind) {

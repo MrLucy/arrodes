@@ -8,6 +8,7 @@ import {
   supportsNotchPanel,
   useNotchPanelContent,
 } from "@/lib/notch-panel";
+import { LanInbox } from "@/pages/lan/inbox";
 import TopUploadFilePanel from "@/top-panel/upload-file";
 import VoicePanel from "@/top-panel/voice-panel";
 
@@ -35,6 +36,7 @@ export function NotchPanelPage() {
         <TopUploadFilePanel nativeDrop />
       </div>
       {content === "voice" && <VoicePanel />}
+      {content === "lan-receive" && <LanInbox compact />}
       {content === "podcast" && (
         <div className="notch-podcast-status" role="status">
           <div aria-hidden="true" className="notch-podcast-levels">

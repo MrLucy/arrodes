@@ -3,6 +3,7 @@ mod database;
 mod deepseek_asr;
 mod gallery_storage;
 mod image_metadata;
+mod lan_discovery;
 mod model_config;
 mod notch_panel;
 mod notes;
@@ -22,6 +23,9 @@ pub fn run() {
         .manage(app_config::StorageLock::default())
         .manage(gallery_storage::GalleryAnalysisLock::default())
         .manage(gallery_storage::scan::GalleryScan::default())
+        .manage(lan_discovery::LanDiscovery::default())
+        .manage(lan_discovery::transfer::TransferInbox::default())
+        .manage(lan_discovery::transfer::DropStaging::default())
         .manage(model_config::chat::NoteChatRequests::default())
         .manage(podcast::PodcastQueue::default())
         .manage(recordings::TranscriptionQueue::default())
@@ -44,6 +48,9 @@ pub fn run() {
             podcast::schedule(app.handle(), true);
             #[cfg(target_os = "macos")]
             notch_panel::initialize(app.handle())?;
+            if let Err(error) = lan_discovery::settings::initialize(app.handle()) {
+                eprintln!("{error}");
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -72,6 +79,21 @@ pub fn run() {
             gallery_storage::set_gallery_photo_tags,
             gallery_storage::get_gallery_photo_histogram,
             gallery_storage::get_gallery_photo_capture_metadata,
+            lan_discovery::get_lan_discovery,
+            #[cfg(debug_assertions)]
+            lan_discovery::set_lan_virtual_device,
+            lan_discovery::settings::get_lan_settings,
+            lan_discovery::settings::update_lan_discovery,
+            lan_discovery::settings::choose_lan_directory,
+            lan_discovery::settings::reset_lan_directory,
+            lan_discovery::transfer::pick_lan_send_paths,
+            lan_discovery::transfer::begin_lan_drop,
+            lan_discovery::transfer::write_lan_drop_chunk,
+            lan_discovery::transfer::discard_lan_drop,
+            lan_discovery::transfer::send_lan_files,
+            lan_discovery::transfer::get_lan_incoming,
+            lan_discovery::transfer::respond_lan_incoming,
+            lan_discovery::transfer::dismiss_lan_incoming,
             model_config::list_model_configs,
             model_config::chat::stream_note_chat,
             model_config::chat::workspace::stream_workspace_chat,
@@ -120,6 +142,12 @@ pub fn run() {
             recordings::transcribe_recording_speakers,
             recordings::rename_recording_speaker,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Arrodes");
+        .build(tauri::generate_context!())
+        .expect("error while building Arrodes")
+        .run(|app, event| {
+            if matches!(event, tauri::RunEvent::Exit) {
+                app.state::<lan_discovery::LanDiscovery>().stop();
+                app.state::<lan_discovery::transfer::DropStaging>().clear();
+            }
+        });
 }
