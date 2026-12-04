@@ -1,23 +1,24 @@
 import { Maximize, Minimize } from "lucide-react";
-import { type RefObject, useLayoutEffect, useState } from "react";
+import {
+  type ReactNode,
+  type RefObject,
+  useLayoutEffect,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 
 import { Button } from "@/components/ui/button";
 
-export function WhiteboardFullscreenButton({
-  active,
-  busy,
+export function WhiteboardToolbarActions({
   canvasSection,
-  onToggle,
+  children,
 }: {
-  active: boolean;
-  busy: boolean;
   canvasSection: RefObject<HTMLElement | null>;
-  onToggle: () => void;
+  children: ReactNode;
 }) {
   const [slot] = useState(() => {
     const element = document.createElement("span");
-    element.className = "whiteboard-fullscreen-slot";
+    element.className = "whiteboard-toolbar-actions";
     return element;
   });
 
@@ -47,8 +48,20 @@ export function WhiteboardFullscreenButton({
     };
   }, [canvasSection, slot]);
 
+  return createPortal(children, slot);
+}
+
+export function WhiteboardFullscreenButton({
+  active,
+  busy,
+  onToggle,
+}: {
+  active: boolean;
+  busy: boolean;
+  onToggle: () => void;
+}) {
   const label = active ? "退出白板全屏" : "白板全屏";
-  return createPortal(
+  return (
     <Button
       aria-label={label}
       aria-pressed={active}
@@ -63,7 +76,6 @@ export function WhiteboardFullscreenButton({
       ) : (
         <Maximize aria-hidden="true" />
       )}
-    </Button>,
-    slot,
+    </Button>
   );
 }

@@ -52,6 +52,7 @@ pub struct ModelUsage {
 #[derive(Clone, Copy)]
 pub enum UsageScene {
     Workspace,
+    Whiteboard,
     Notes,
     Gallery,
     Podcast,
@@ -63,6 +64,7 @@ impl UsageScene {
     fn as_str(self) -> &'static str {
         match self {
             Self::Workspace => "workspace",
+            Self::Whiteboard => "whiteboard",
             Self::Notes => "notes",
             Self::Gallery => "gallery",
             Self::Podcast => "podcast",

@@ -39,6 +39,7 @@ const seriesByDimension = {
   ],
   scene: [
     { id: "workspace", label: "AI 助手" },
+    { id: "whiteboard", label: "白板绘图" },
     { id: "notes", label: "文档" },
     { id: "gallery", label: "画廊分析" },
     { id: "podcast", label: "播客" },

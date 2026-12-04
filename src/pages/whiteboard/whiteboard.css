@@ -150,13 +150,13 @@
   border-radius: 0;
 }
 
-.whiteboard-fullscreen-slot {
+.whiteboard-toolbar-actions {
   display: inline-flex;
   flex-shrink: 0;
   align-self: center;
 }
 
-.whiteboard-editor > .whiteboard-fullscreen-slot {
+.whiteboard-editor > .whiteboard-toolbar-actions {
   position: absolute;
   z-index: 10;
   inset-block-start: 1rem;

@@ -18,6 +18,7 @@ use crate::app_config::{AppConfig, config_path, with_storage_lock};
 use crate::database::{self, DailyModelUsage, UsageScene};
 
 pub mod chat;
+pub mod whiteboard;
 
 const MODEL_CONFIGS_KEY: &str = "modelConfigs";
 
@@ -524,6 +525,10 @@ impl ModelClient {
         let reply = self
             .complete_with_system(json!(input.to_string()), max_tokens, Some(system))
             .await?;
+        self.text_reply(&reply, "播客数据")
+    }
+
+    fn text_reply(&self, reply: &Value, output: &str) -> Result<String, String> {
         let text = match self.config.protocol.chat_protocol()? {
             Protocol::Openai => {
                 let choice = &reply["choices"][0];
@@ -531,7 +536,7 @@ impl ModelClient {
                     choice["finish_reason"].as_str(),
                     Some("length" | "content_filter")
                 ) {
-                    return Err("对话模型没有返回完整的播客数据。".into());
+                    return Err(format!("对话模型没有返回完整的{output}。"));
                 }
                 choice["message"]["content"]
                     .as_str()
@@ -543,7 +548,7 @@ impl ModelClient {
                     reply["stop_reason"].as_str(),
                     Some("max_tokens" | "refusal")
                 ) {
-                    return Err("对话模型没有返回完整的播客数据。".into());
+                    return Err(format!("对话模型没有返回完整的{output}。"));
                 }
                 reply["content"]
                     .as_array()
@@ -555,7 +560,7 @@ impl ModelClient {
             }
         };
         if text.trim().is_empty() {
-            return Err("对话模型未返回播客数据。".into());
+            return Err(format!("对话模型未返回{output}。"));
         }
         Ok(text)
     }

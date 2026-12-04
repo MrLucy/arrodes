@@ -75,6 +75,7 @@ pub fn run() {
             model_config::list_model_configs,
             model_config::chat::stream_note_chat,
             model_config::chat::workspace::stream_workspace_chat,
+            model_config::whiteboard::generate_whiteboard_diagram,
             workspace_history::save_workspace_turn,
             workspace_history::list_workspace_conversations,
             workspace_history::get_workspace_conversation,

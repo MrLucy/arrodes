@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 
 import { WhiteboardControls, WhiteboardMenuList } from "./controls";
 import { WhiteboardEditor } from "./editor";
-import { WhiteboardFullscreenButton } from "./fullscreen-button";
+import { WhiteboardFullscreenButton } from "./toolbar-actions";
 import { useWhiteboardFullscreen } from "./use-whiteboard-fullscreen";
 import { useWhiteboardSave } from "./use-whiteboard-save";
 import {
@@ -206,6 +206,15 @@ export function WhiteboardPage() {
             />
           ) : undefined
         }
+        fullscreenButton={
+          editor ? (
+            <WhiteboardFullscreenButton
+              active={fullscreen.active}
+              busy={fullscreen.busy || changingBoard}
+              onToggle={fullscreen.toggle}
+            />
+          ) : undefined
+        }
         initialData={editor?.initialData}
         key={editor?.id ?? "empty"}
         name={title}
@@ -252,14 +261,6 @@ export function WhiteboardPage() {
           )
         }
       />
-      {editor && (
-        <WhiteboardFullscreenButton
-          active={fullscreen.active}
-          busy={fullscreen.busy || changingBoard}
-          canvasSection={canvasSection}
-          onToggle={fullscreen.toggle}
-        />
-      )}
     </section>
   );
 }

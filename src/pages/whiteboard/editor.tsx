@@ -8,17 +8,21 @@ import {
   serializeAsJSON,
   WelcomeScreen,
 } from "@excalidraw/excalidraw";
+import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import {
   type ComponentProps,
   type ReactElement,
   type ReactNode,
   type RefObject,
+  useCallback,
   useRef,
 } from "react";
 
 import { getTheme } from "@/lib/theme";
 
+import { WhiteboardAIDrawing } from "./ai-drawing";
 import { WhiteboardContextMenu } from "./context-menu";
+import { WhiteboardToolbarActions } from "./toolbar-actions";
 import { useWhiteboardContextMenu } from "./use-whiteboard-context-menu";
 
 type EditorProps = ComponentProps<typeof Excalidraw>;
@@ -44,6 +48,7 @@ export function WhiteboardEditor({
   boardList,
   canvasSection,
   controls,
+  fullscreenButton,
   initialData,
   name,
   onSceneChange,
@@ -52,12 +57,22 @@ export function WhiteboardEditor({
   boardList?: ReactElement;
   canvasSection: RefObject<HTMLElement | null>;
   controls?: ReactElement;
+  fullscreenButton?: ReactElement;
   initialData: EditorProps["initialData"];
   name: string;
   onSceneChange: (scene: () => string) => void;
   welcome: ReactNode;
 }) {
   const contextMenu = useWhiteboardContextMenu(canvasSection);
+  const editor = useRef<ExcalidrawImperativeAPI | null>(null);
+  const attachContextMenu = contextMenu.attach;
+  const attach = useCallback(
+    (api: ExcalidrawImperativeAPI) => {
+      editor.current = api;
+      attachContextMenu(api);
+    },
+    [attachContextMenu],
+  );
   const lastChange = useRef<Parameters<SceneChange> | null>(null);
   const lastElements = useRef<string[]>([]);
 
@@ -94,16 +109,26 @@ export function WhiteboardEditor({
   return (
     <>
       <Excalidraw
-        excalidrawAPI={contextMenu.attach}
+        excalidrawAPI={attach}
         initialData={initialData}
         langCode="zh-CN"
         name={name}
         onChange={handleChange}
-        renderTopRightUI={(isMobile) =>
-          isMobile && controls ? (
-            <div className="whiteboard-compact-controls">{controls}</div>
-          ) : null
-        }
+        renderTopRightUI={(isMobile, appState) => (
+          <>
+            {fullscreenButton && (
+              <WhiteboardToolbarActions canvasSection={canvasSection}>
+                {!appState.viewModeEnabled && (
+                  <WhiteboardAIDrawing editor={editor} />
+                )}
+                {fullscreenButton}
+              </WhiteboardToolbarActions>
+            )}
+            {isMobile && controls && (
+              <div className="whiteboard-compact-controls">{controls}</div>
+            )}
+          </>
+        )}
         theme={getTheme()}
         UIOptions={uiOptions}
         validateEmbeddable={false}
