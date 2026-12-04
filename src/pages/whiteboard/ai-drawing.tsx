@@ -1,9 +1,7 @@
 import { Dialog } from "@base-ui/react/dialog";
 import {
-  CaptureUpdateAction,
   convertToExcalidrawElements,
   exportToCanvas,
-  getCommonBounds,
 } from "@excalidraw/excalidraw";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { invoke } from "@tauri-apps/api/core";
@@ -12,6 +10,7 @@ import { type FormEvent, type RefObject, useId, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 
+import { appendWhiteboardElements } from "./scene-elements";
 import { whiteboardError } from "./whiteboard-api";
 
 async function generatePreview(prompt: string) {
@@ -76,28 +75,7 @@ export function WhiteboardAIDrawing({
   function insert() {
     const api = editor.current;
     if (!preview || !api) return;
-    const current = api.getSceneElements();
-    let elements = preview.elements;
-    if (current.length > 0) {
-      const [, top, right] = getCommonBounds(current);
-      const [left, diagramTop] = getCommonBounds(elements);
-      elements = elements.map((element) => ({
-        ...element,
-        x: element.x + right - left + 96,
-        y: element.y + top - diagramTop,
-      }));
-    }
-
-    api.updateScene({
-      elements: [...api.getSceneElementsIncludingDeleted(), ...elements],
-      appState: {
-        selectedElementIds: Object.fromEntries(
-          elements.map(({ id }) => [id, true]),
-        ),
-      },
-      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
-    });
-    api.scrollToContent(elements, { fitToContent: true });
+    appendWhiteboardElements(api, preview.elements, { fitToContent: true });
     setPreview(null);
     setOpen(false);
   }

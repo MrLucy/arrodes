@@ -17,10 +17,18 @@ import {
   useCallback,
   useRef,
 } from "react";
+import { useNavigate } from "react-router";
 
 import { getTheme } from "@/lib/theme";
 
 import { WhiteboardAIDrawing } from "./ai-drawing";
+import {
+  useWhiteboardContent,
+  whiteboardContentRef,
+  whiteboardContentRoute,
+} from "./content";
+import { WhiteboardContentCard } from "./content-card";
+import { WhiteboardContentPicker } from "./content-picker";
 import { WhiteboardContextMenu } from "./context-menu";
 import { WhiteboardToolbarActions } from "./toolbar-actions";
 import { useWhiteboardContextMenu } from "./use-whiteboard-context-menu";
@@ -64,6 +72,8 @@ export function WhiteboardEditor({
   welcome: ReactNode;
 }) {
   const contextMenu = useWhiteboardContextMenu(canvasSection);
+  const library = useWhiteboardContent();
+  const navigate = useNavigate();
   const editor = useRef<ExcalidrawImperativeAPI | null>(null);
   const attachContextMenu = contextMenu.attach;
   const attach = useCallback(
@@ -114,12 +124,48 @@ export function WhiteboardEditor({
         langCode="zh-CN"
         name={name}
         onChange={handleChange}
+        onLinkOpen={(element, event) => {
+          const reference = whiteboardContentRef(element.link);
+          if (!reference) return;
+          event.preventDefault();
+          void navigate(whiteboardContentRoute(reference));
+        }}
+        renderEmbeddable={(
+          element,
+          { activeEmbeddable, selectedElementIds },
+        ) => {
+          const reference = whiteboardContentRef(element.link);
+          return (
+            reference && (
+              <WhiteboardContentCard
+                active={
+                  activeEmbeddable?.state === "active" &&
+                  activeEmbeddable.element.id === element.id
+                }
+                contentRef={reference}
+                key={element.link}
+                library={library}
+                onReveal={() => editor.current?.scrollToContent(element)}
+                selected={
+                  selectedElementIds[element.id] &&
+                  Object.keys(selectedElementIds).length === 1
+                }
+              />
+            )
+          );
+        }}
         renderTopRightUI={(isMobile, appState) => (
           <>
             {fullscreenButton && (
               <WhiteboardToolbarActions canvasSection={canvasSection}>
                 {!appState.viewModeEnabled && (
-                  <WhiteboardAIDrawing editor={editor} />
+                  <>
+                    <WhiteboardContentPicker
+                      editor={editor}
+                      library={library}
+                    />
+                    <WhiteboardAIDrawing editor={editor} />
+                  </>
                 )}
                 {fullscreenButton}
               </WhiteboardToolbarActions>
@@ -131,7 +177,7 @@ export function WhiteboardEditor({
         )}
         theme={getTheme()}
         UIOptions={uiOptions}
-        validateEmbeddable={false}
+        validateEmbeddable={(link) => whiteboardContentRef(link) !== null}
       >
         <MainMenu>
           <MainMenu.DefaultItems.Export />

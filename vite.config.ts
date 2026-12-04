@@ -8,8 +8,48 @@ import { viteStaticCopy } from "vite-plugin-static-copy";
 
 const host = process.env.TAURI_DEV_HOST;
 
+function hideWhiteboardContentLinkIcons() {
+  const contentOrigin = JSON.stringify("https://arrodes.invalid/");
+  const drawLink =
+    /([\w$]+)\.link(?=\s*&&\s*![\w$]+\.selectedElementIds\[\1\.id\])/;
+  const hitLink =
+    /!([\w$]+)\.link(?=\s*\|\|\s*[\w$]+\.selectedElementIds\[\1\.id\])/;
+
+  return {
+    name: "arrodes-whiteboard-content-links",
+    transform(code: string, id: string) {
+      if (
+        !id.includes("/@excalidraw/excalidraw/dist/") ||
+        !code.includes("regularLink:") ||
+        !code.includes("elementLink:")
+      )
+        return;
+
+      // Excalidraw 0.18.1 needs the link to render an embed and has no
+      // separate setting for its canvas link icon or its click target.
+      if (!drawLink.test(code) || !hitLink.test(code)) {
+        throw new Error(
+          "The Excalidraw link renderer changed. Check the whiteboard content link transform.",
+        );
+      }
+      return code
+        .replace(
+          drawLink,
+          (_, element: string) =>
+            `${element}.link && !${element}.link.startsWith(${contentOrigin})`,
+        )
+        .replace(
+          hitLink,
+          (_, element: string) =>
+            `!${element}.link || ${element}.link.startsWith(${contentOrigin})`,
+        );
+    },
+  };
+}
+
 export default defineConfig({
   plugins: [
+    hideWhiteboardContentLinkIcons(),
     react(),
     tailwindcss(),
     viteStaticCopy({
@@ -22,6 +62,9 @@ export default defineConfig({
       ],
     }),
   ],
+  optimizeDeps: {
+    rolldownOptions: { plugins: [hideWhiteboardContentLinkIcons()] },
+  },
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url)),

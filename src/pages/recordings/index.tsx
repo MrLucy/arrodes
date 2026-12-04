@@ -4,6 +4,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { AudioLines, LoaderCircle, Mic } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router";
 
 import { Button } from "@/components/ui/button";
 import { supportsNotchPanel, useNotchPanelToggle } from "@/lib/notch-panel";
@@ -15,12 +16,15 @@ import { RecordingsLibrary } from "./recordings-library";
 
 export function RecordingsPage() {
   const desktop = isTauri();
+  const [searchParams] = useSearchParams();
   const { content, pending, error: panelError, toggle } = useNotchPanelToggle();
   const [library, setLibrary] = useState<RecordingLibrary>();
   const [collapsedGroups, setCollapsedGroups] = useState(
     () => new Set<number | null>(),
   );
-  const [selectedId, setSelectedId] = useState<number>();
+  const [selectedId, setSelectedId] = useState<number | undefined>(
+    () => Number(searchParams.get("id")) || undefined,
+  );
   const [renameTarget, setRenameTarget] = useState<{ id: number }>();
   const [speakerTranscriptionConfigured, setSpeakerTranscriptionConfigured] =
     useState(false);

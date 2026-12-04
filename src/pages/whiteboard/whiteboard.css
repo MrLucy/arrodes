@@ -71,6 +71,20 @@
   display: none;
 }
 
+.whiteboard-editor .excalidraw .whiteboard-content-card {
+  border-radius: var(--radius-md);
+}
+
+/* The SDK's properties panel can cover the controls on a selected card. */
+/* stylelint-disable selector-class-pattern -- Defined by Excalidraw. */
+.whiteboard-editor .excalidraw:has(.whiteboard-content-card[data-selected]) {
+  .App-menu__left,
+  .excalidraw-hyperlinkContainer {
+    display: none;
+  }
+}
+/* stylelint-enable selector-class-pattern */
+
 /* stylelint-disable-next-line selector-class-pattern -- Defined by Excalidraw. */
 .excalidraw.excalidraw-modal-container .HelpDialog__header {
   display: none;

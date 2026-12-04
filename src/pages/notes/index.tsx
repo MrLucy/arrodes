@@ -3,6 +3,7 @@ import "./notes.css";
 import type { Editor } from "@tiptap/react";
 import { Plus, Podcast, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useSearchParams } from "react-router";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -50,6 +51,8 @@ const statusLabels: Record<SaveStatus, string> = {
 };
 
 export function NotesPage() {
+  const [searchParams] = useSearchParams();
+  const [initialNoteId] = useState(() => Number(searchParams.get("id")));
   const [panelView, setPanelView] = useState<PanelView | null>(null);
   const podcastButtonRef = useRef<HTMLButtonElement>(null);
   const [notes, setNotes] = useState<NoteSummary[]>([]);
@@ -145,7 +148,8 @@ export function NotesPage() {
         if (cancelled) return;
         setNotes(rows);
         setFolders(directories);
-        setSelectedId(rows[0]?.id ?? null);
+        const linkedNote = rows.find((row) => row.id === initialNoteId);
+        setSelectedId(linkedNote?.id ?? rows[0]?.id ?? null);
       })
       .catch((cause: unknown) => {
         if (!cancelled) setError(String(cause));
@@ -156,7 +160,7 @@ export function NotesPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [initialNoteId]);
 
   useEffect(() => {
     if (selectedId === null) return;
