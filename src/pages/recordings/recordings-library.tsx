@@ -1,4 +1,4 @@
-import { AudioLines, ChevronRight } from "lucide-react";
+import { AudioLines, ChevronRight, Trash2 } from "lucide-react";
 import {
   type KeyboardEvent,
   useId,
@@ -12,6 +12,12 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu";
 
 import {
   formatDuration,
@@ -31,6 +37,7 @@ const shortDate = new Intl.DateTimeFormat("zh-CN", {
 export function RecordingsLibrary({
   collapsedGroups,
   library,
+  onDeleteRecording,
   onGroupOpenChange,
   onRenameGroup,
   onRenameRecording,
@@ -40,6 +47,7 @@ export function RecordingsLibrary({
 }: {
   collapsedGroups: ReadonlySet<number | null>;
   library?: RecordingLibrary;
+  onDeleteRecording: (recording: Recording) => void;
   onGroupOpenChange: (groupId: number | null, open: boolean) => void;
   onRenameGroup: (groupId: number | null, name: string) => Promise<void>;
   onRenameRecording: (id: number) => void;
@@ -83,31 +91,47 @@ export function RecordingsLibrary({
                         );
                         return (
                           <li key={recording.id}>
-                            <button
-                              aria-current={
-                                selectedId === recording.id ? "true" : undefined
-                              }
-                              className="recordings-entry"
-                              onClick={() => onSelectRecording(recording.id)}
-                              onDoubleClick={() =>
-                                onRenameRecording(recording.id)
-                              }
-                              title={`${name} · ${date}`}
-                              type="button"
-                            >
-                              <AudioLines
-                                aria-hidden="true"
-                                className="recordings-entry-icon"
-                                size={14}
-                                strokeWidth={1.5}
-                              />
-                              <span className="recordings-entry-name">
-                                {name}
-                              </span>
-                              <span className="recordings-time">
-                                {formatDuration(recording.durationMs)}
-                              </span>
-                            </button>
+                            <ContextMenu>
+                              <ContextMenuTrigger
+                                aria-current={
+                                  selectedId === recording.id
+                                    ? "true"
+                                    : undefined
+                                }
+                                className="recordings-entry"
+                                onClick={() => onSelectRecording(recording.id)}
+                                onDoubleClick={() =>
+                                  onRenameRecording(recording.id)
+                                }
+                                render={<button type="button" />}
+                                title={`${name} · ${date}`}
+                              >
+                                <AudioLines
+                                  aria-hidden="true"
+                                  className="recordings-entry-icon"
+                                  size={14}
+                                  strokeWidth={1.5}
+                                />
+                                <span className="recordings-entry-name">
+                                  {name}
+                                </span>
+                                <span className="recordings-time">
+                                  {formatDuration(recording.durationMs)}
+                                </span>
+                              </ContextMenuTrigger>
+                              <ContextMenuContent aria-label={`${name}操作`}>
+                                <ContextMenuItem
+                                  onClick={() => onDeleteRecording(recording)}
+                                  variant="destructive"
+                                >
+                                  <Trash2
+                                    aria-hidden="true"
+                                    strokeWidth={1.5}
+                                  />
+                                  删除录音
+                                </ContextMenuItem>
+                              </ContextMenuContent>
+                            </ContextMenu>
                           </li>
                         );
                       })}

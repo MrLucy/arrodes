@@ -9,8 +9,9 @@ import { useSearchParams } from "react-router";
 import { Button } from "@/components/ui/button";
 import { supportsNotchPanel, useNotchPanelToggle } from "@/lib/notch-panel";
 
+import { DeleteRecordingDialog } from "./delete-recording-dialog";
 import { NewRecordingGroup } from "./new-recording-group";
-import { type RecordingLibrary } from "./recording";
+import { type Recording, type RecordingLibrary } from "./recording";
 import { RecordingDetail } from "./recording-detail";
 import { RecordingsLibrary } from "./recordings-library";
 
@@ -26,6 +27,8 @@ export function RecordingsPage() {
     () => Number(searchParams.get("id")) || undefined,
   );
   const [renameTarget, setRenameTarget] = useState<{ id: number }>();
+  const [deleteTarget, setDeleteTarget] = useState<Recording>();
+  const [deleteWarning, setDeleteWarning] = useState("");
   const [speakerTranscriptionConfigured, setSpeakerTranscriptionConfigured] =
     useState(false);
   const [loadError, setLoadError] = useState("");
@@ -80,6 +83,29 @@ export function RecordingsPage() {
   function startRename(id: number) {
     setSelectedId(id);
     setRenameTarget((current) => (current?.id === id ? current : { id }));
+  }
+
+  function startDelete(recording: Recording) {
+    setDeleteWarning("");
+    setDeleteTarget(recording);
+  }
+
+  async function deleteRecording(id: number) {
+    const warning = await invoke<string | null>("delete_recording", { id });
+    setLibrary(
+      (current) =>
+        current && {
+          ...current,
+          recordings: current.recordings.filter(
+            (recording) => recording.id !== id,
+          ),
+        },
+    );
+    setSelectedId((current) => (current === id ? undefined : current));
+    setRenameTarget((current) => (current?.id === id ? undefined : current));
+    setDeleteWarning(warning ?? "");
+    setDeleteTarget(undefined);
+    setReload((count) => count + 1);
   }
 
   async function renameRecording(name: string) {
@@ -174,6 +200,11 @@ export function RecordingsPage() {
           {panelError}
         </p>
       )}
+      {deleteWarning && (
+        <p className="recordings-error" role="alert">
+          {deleteWarning}
+        </p>
+      )}
       {loadError && (
         <div className="recordings-error" role="alert">
           <span>{loadError}</span>
@@ -190,6 +221,7 @@ export function RecordingsPage() {
         <RecordingsLibrary
           collapsedGroups={collapsedGroups}
           library={library}
+          onDeleteRecording={startDelete}
           onGroupOpenChange={changeGroupOpen}
           onRenameGroup={renameGroup}
           onRenameRecording={startRename}
@@ -211,6 +243,7 @@ export function RecordingsPage() {
             key={selected.id}
             groups={library.groups}
             onCancelRename={() => setRenameTarget(undefined)}
+            onDelete={() => startDelete(selected)}
             onMoveToGroup={(groupId) => moveRecording(selected.id, groupId)}
             onRename={renameRecording}
             onStartRename={() => startRename(selected.id)}
@@ -246,6 +279,13 @@ export function RecordingsPage() {
           </section>
         )}
       </div>
+      {deleteTarget && (
+        <DeleteRecordingDialog
+          onClose={() => setDeleteTarget(undefined)}
+          onDelete={() => deleteRecording(deleteTarget.id)}
+          recording={deleteTarget}
+        />
+      )}
     </main>
   );
 }

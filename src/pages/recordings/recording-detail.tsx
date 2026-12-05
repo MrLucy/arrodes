@@ -1,5 +1,5 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
-import { Captions, LoaderCircle, Pause, Play } from "lucide-react";
+import { Captions, LoaderCircle, Pause, Play, Trash2 } from "lucide-react";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 
@@ -32,6 +32,7 @@ const fullDate = new Intl.DateTimeFormat("zh-CN", {
 export function RecordingDetail({
   groups,
   onCancelRename,
+  onDelete,
   onMoveToGroup,
   onRename,
   onStartRename,
@@ -42,6 +43,7 @@ export function RecordingDetail({
 }: {
   groups: RecordingGroup[];
   onCancelRename: () => void;
+  onDelete: () => void;
   onMoveToGroup: (groupId: number | null) => Promise<void>;
   onRename: (name: string) => Promise<void>;
   onStartRename: () => void;
@@ -157,8 +159,22 @@ export function RecordingDetail({
   }
 
   return (
-    <section className="recording-detail" aria-labelledby="recording-title">
-      <header className="recording-title">
+    <section
+      className="recording-detail container mx-auto"
+      aria-labelledby="recording-title"
+    >
+      <header className="recording-title relative pe-10">
+        <Button
+          aria-label="删除录音"
+          className="absolute end-0 top-0"
+          onClick={onDelete}
+          size="icon-sm"
+          title="删除录音"
+          type="button"
+          variant="destructive"
+        >
+          <Trash2 aria-hidden="true" strokeWidth={1.5} />
+        </Button>
         {renaming ? (
           <>
             <h2 className="sr-only" id="recording-title">

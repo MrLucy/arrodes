@@ -1,12 +1,12 @@
 use std::{
     collections::BTreeMap,
     fs,
-    io::BufReader,
+    io::{BufReader, ErrorKind},
     path::{Path, PathBuf},
     time::{Duration, Instant},
 };
 
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
 use tauri::{
     AppHandle, Emitter, Manager, WebviewWindow,
@@ -122,7 +122,10 @@ fn persist_recording(app_data: &Path, body: &[u8]) -> Result<String, String> {
     file.persist_noclobber(&path)
         .map_err(|error| file_error(error.error))?;
     if let Err(error) = db.execute(
-        "INSERT INTO recordings (path, duration_ms) VALUES (?1, ?2)",
+        "INSERT INTO recordings (id, path, duration_ms)
+         VALUES (MAX(COALESCE((SELECT MAX(id) FROM recordings), 0),
+                     COALESCE((SELECT last_id FROM recording_id_sequence WHERE singleton = 1), 0)) + 1,
+                 ?1, ?2)",
         params![path_text, audio.millis_at(audio.sample_count()) as i64],
     ) {
         let _ = fs::remove_file(&path);
@@ -336,6 +339,88 @@ fn update_recording_name(db: &Connection, id: i64, name: &str) -> Result<String,
         return Err("找不到这条录音。".into());
     }
     Ok(name.to_owned())
+}
+
+#[tauri::command]
+pub async fn delete_recording(window: WebviewWindow, id: i64) -> Result<Option<String>, String> {
+    if window.label() != "main" {
+        return Err("请在主窗口删除录音。".into());
+    }
+    let app = window.app_handle();
+    let directory = app_data_dir(app)?;
+    let warning = spawn_blocking(move || remove_recording(&directory, id))
+        .await
+        .map_err(|error| error.to_string())??;
+    notify(app);
+    Ok(warning)
+}
+
+fn remove_recording(app_data: &Path, id: i64) -> Result<Option<String>, String> {
+    let mut db = database::open(app_data)?;
+    let transaction = db
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .map_err(database::db_error)?;
+    let path: Option<String> = transaction
+        .query_row(
+            "DELETE FROM recordings WHERE id = ?1 RETURNING path",
+            [id],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(database::db_error)?;
+    let Some(path) = path else {
+        return Ok(None);
+    };
+    // An in-flight transcription may still hold this ID after deletion.
+    transaction
+        .execute(
+            "INSERT INTO recording_id_sequence (singleton, last_id) VALUES (1, ?1)
+             ON CONFLICT(singleton) DO UPDATE SET last_id = MAX(last_id, excluded.last_id)",
+            [id],
+        )
+        .map_err(database::db_error)?;
+
+    let path = Path::new(&path);
+    let file_error = |error| format!("无法删除录音文件。{error}");
+    let file = match dunce::canonicalize(path) {
+        Ok(file) => file,
+        Err(error) if error.kind() == ErrorKind::NotFound => {
+            transaction.commit().map_err(database::db_error)?;
+            return Ok(None);
+        }
+        Err(error) => return Err(file_error(error)),
+    };
+    let root = dunce::canonicalize(app_data).map_err(file_error)?;
+    let recordings = root.join(RECORDINGS_FOLDER);
+    let filename = path.file_name().ok_or("录音文件路径无效。")?;
+    if path.parent() != Some(app_data.join(RECORDINGS_FOLDER).as_path())
+        || file != recordings.join(filename)
+        || !file.is_file()
+    {
+        return Err("录音文件路径无效。".into());
+    }
+
+    let staging = Builder::new()
+        .prefix(".deleted-recording-")
+        .tempdir_in(&recordings)
+        .map_err(file_error)?;
+    let backup = staging.path().join(filename);
+    fs::rename(&file, &backup).map_err(file_error)?;
+    if let Err(error) = transaction.commit() {
+        if let Err(restore_error) = fs::rename(&backup, &file) {
+            let _ = staging.keep();
+            return Err(format!(
+                "{} 无法恢复录音文件，文件仍保存在 {}。{restore_error}",
+                database::db_error(error),
+                backup.display()
+            ));
+        }
+        return Err(database::db_error(error));
+    }
+    Ok(staging
+        .close()
+        .err()
+        .map(|error| format!("录音已从列表移除，但音频文件无法清理。{error}")))
 }
 
 #[tauri::command]
@@ -603,7 +688,9 @@ async fn process_queue(
         let Some((id, path, segments, duration_ms)) = next else {
             return Ok(());
         };
-        update_status(&db, id, "transcribing", None)?;
+        if !update_status(&db, id, "transcribing", None)? {
+            continue;
+        }
         notify(app);
 
         let result = match qwen_asr::credentials(app) {
@@ -629,13 +716,23 @@ fn update_status(
     id: i64,
     status: &str,
     error: Option<&str>,
-) -> Result<(), String> {
-    db.execute(
-        "UPDATE recordings SET status = ?1, error = ?2 WHERE id = ?3",
-        params![status, error, id],
+) -> Result<bool, String> {
+    let changed = db
+        .execute(
+            "UPDATE recordings SET status = ?1, error = ?2 WHERE id = ?3",
+            params![status, error, id],
+        )
+        .map_err(database::db_error)?;
+    Ok(changed > 0)
+}
+
+fn recording_exists(db: &Connection, id: i64) -> Result<bool, String> {
+    db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM recordings WHERE id = ?1)",
+        [id],
+        |row| row.get(0),
     )
-    .map_err(database::db_error)?;
-    Ok(())
+    .map_err(database::db_error)
 }
 
 fn speaker_job(db: &Connection, id: i64) -> Result<Option<(String, Option<String>)>, String> {
@@ -692,6 +789,9 @@ async fn transcribe_speakers(
     };
     let deadline = Instant::now() + Duration::from_secs(30 * 60);
     loop {
+        if !recording_exists(db, id)? {
+            return Ok(false);
+        }
         match qwen_asr::poll(client, config, &task_id).await? {
             qwen_asr::PollResult::Complete(sentences) => {
                 let mut segments: Vec<_> = sentences
@@ -748,6 +848,9 @@ async fn transcribe_deepseek(
     let mut start = segments.last().map_or(0, |segment| segment.end_sample);
 
     while start < audio.sample_count() {
+        if !recording_exists(db, id)? {
+            return Ok(false);
+        }
         let end = audio.segment_end(start);
         let text = deepseek_asr::transcribe(
             app,
@@ -796,6 +899,51 @@ fn save_segment(db: &Connection, id: i64, segments: &[TranscriptSegment]) -> Res
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn deleting_recordings_removes_audio_and_transcription_without_reusing_ids() {
+        let directory = tempfile::tempdir().unwrap();
+        let app_data = directory.path();
+        let rate = 16_000u32;
+        let mut body = Vec::from(rate.to_le_bytes());
+        body.resize(4 + rate as usize * 2, 0);
+        let remaining_path = persist_recording(app_data, &body).unwrap();
+        let deleted_path = persist_recording(app_data, &body).unwrap();
+        let db = database::open(app_data).unwrap();
+        let id = read_recordings(&db).unwrap()[0].id;
+        db.execute(
+            "INSERT INTO recording_speaker_jobs (recording_id, endpoint) VALUES (?1, 'asr')",
+            [id],
+        )
+        .unwrap();
+        db.execute(
+            "INSERT INTO recording_speakers (recording_id, speaker_id, name) VALUES (?1, 0, '主持人')",
+            [id],
+        )
+        .unwrap();
+
+        assert_eq!(remove_recording(app_data, id).unwrap(), None);
+        assert!(!Path::new(&deleted_path).exists());
+        assert!(Path::new(&remaining_path).is_file());
+        assert_eq!(read_recordings(&db).unwrap().len(), 1);
+        assert!(speaker_job(&db, id).unwrap().is_none());
+        let speakers: i64 = db
+            .query_row("SELECT count(*) FROM recording_speakers", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_eq!(speakers, 0);
+
+        let next_path = persist_recording(app_data, &body).unwrap();
+        let next_id = read_recordings(&db).unwrap()[0].id;
+        assert!(next_id > id);
+        assert!(!update_status(&db, id, "ready", None).unwrap());
+        assert_eq!(remove_recording(app_data, id).unwrap(), None);
+        assert!(Path::new(&next_path).is_file());
+        fs::remove_file(next_path).unwrap();
+        assert_eq!(remove_recording(app_data, next_id).unwrap(), None);
+        assert_eq!(read_recordings(&db).unwrap().len(), 1);
+    }
 
     #[test]
     fn saved_audio_and_partial_transcript_remain_available_after_reopening() {

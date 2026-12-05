@@ -141,6 +141,11 @@ const SCHEMA: &str = "
         task_id TEXT
     ) STRICT;
 
+    CREATE TABLE IF NOT EXISTS recording_id_sequence (
+        singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+        last_id INTEGER NOT NULL
+    ) STRICT;
+
     CREATE TABLE IF NOT EXISTS workspace_chat_turns (
         id TEXT PRIMARY KEY NOT NULL,
         conversation_id TEXT NOT NULL,

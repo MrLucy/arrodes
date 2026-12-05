@@ -137,6 +137,7 @@ pub fn run() {
             recordings::rename_recording_group,
             recordings::move_recording_to_group,
             recordings::rename_recording,
+            recordings::delete_recording,
             recordings::get_recording_waveform,
             recordings::retry_recording_transcription,
             recordings::transcribe_recording_speakers,
