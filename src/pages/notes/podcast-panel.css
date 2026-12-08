@@ -11,7 +11,9 @@
   min-height: 0;
   flex: 1;
   flex-direction: column;
-  background: var(--card);
+
+  /* 背景交给面板的磨砂玻璃，这里保持透明。 */
+  background: transparent;
   color: var(--podcast-ink);
 }
 
