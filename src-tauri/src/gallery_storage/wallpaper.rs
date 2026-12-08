@@ -68,6 +68,8 @@ mod macos {
     use super::{WallpaperDisplay, WallpaperTarget};
 
     const MAX_WALLPAPER_EDGE: u32 = 7680;
+    /// 这么大的原图先转成 PNG 再交给系统，避免壁纸缓存处理过慢。
+    const MAX_COPY_BYTES: u64 = 40 * 1024 * 1024;
     static WALLPAPER_CHANGE: Mutex<()> = Mutex::const_new(());
 
     #[repr(C)]
@@ -175,27 +177,74 @@ mod macos {
     }
 
     fn save_wallpaper(source: &Path, directory: &Path) -> Result<PathBuf, String> {
+        // macOS 自己能读的格式直接复制原文件：省掉解码 + PNG 重编码，
+        // 否则一张几 MB 的照片要几百毫秒才轮到系统换壁纸。
+        if let Some(path) = copy_wallpaper_source(source, directory) {
+            return Ok(path);
+        }
+
         let png = image_metadata::thumbnail(source, MAX_WALLPAPER_EDGE)
             .and_then(|data| STANDARD.decode(data).ok())
             .ok_or("无法读取图片内容。")?;
-        // Keep an independent, stable file URL for macOS to use after gallery edits.
         let destination = directory.join(format!("{:x}.png", Sha256::digest(&png)));
-        if !destination.is_file() {
-            let write = || -> std::io::Result<()> {
-                fs::create_dir_all(directory)?;
-                let mut file = NamedTempFile::new_in(directory)?;
-                file.write_all(&png)?;
-                file.persist(&destination)?;
-                Ok(())
-            };
-            write().map_err(|error| format!("无法保存壁纸图片。{error}"))?;
-        }
+        write_wallpaper(directory, &png, &destination)?;
         Ok(destination)
+    }
+
+    /// Keep an independent, stable file URL for macOS to use after gallery edits.
+    fn copy_wallpaper_source(source: &Path, directory: &Path) -> Option<PathBuf> {
+        let extension = source.extension()?.to_str()?.to_ascii_lowercase();
+        if !matches!(
+            extension.as_str(),
+            "png" | "jpg" | "jpeg" | "heic" | "heif" | "tif" | "tiff"
+        ) {
+            return None;
+        }
+        let metadata = fs::metadata(source).ok()?;
+        if !metadata.is_file() || metadata.len() > MAX_COPY_BYTES {
+            return None;
+        }
+        let bytes = fs::read(source).ok()?;
+        let destination = directory.join(format!("{:x}.{extension}", Sha256::digest(&bytes)));
+        if write_wallpaper(directory, &bytes, &destination).is_err() {
+            return None;
+        }
+        Some(destination)
+    }
+
+    fn write_wallpaper(directory: &Path, bytes: &[u8], destination: &Path) -> Result<(), String> {
+        if destination.is_file() {
+            return Ok(());
+        }
+        let write = || -> std::io::Result<()> {
+            fs::create_dir_all(directory)?;
+            let mut file = NamedTempFile::new_in(directory)?;
+            file.write_all(bytes)?;
+            file.persist(destination)?;
+            Ok(())
+        };
+        write().map_err(|error| format!("无法保存壁纸图片。{error}"))
     }
 
     #[cfg(test)]
     mod tests {
         use super::*;
+
+        #[test]
+        fn copies_native_formats_without_reencoding() {
+            let temp = tempfile::tempdir().unwrap();
+            let source = temp.path().join("照片.jpg");
+            fs::write(
+                &source,
+                include_bytes!("../../tests/fixtures/capture-metadata.jpg"),
+            )
+            .unwrap();
+            let directory = temp.path().join("wallpapers");
+            let wallpaper = save_wallpaper(&source, &directory).unwrap();
+            assert_eq!(wallpaper.extension().unwrap(), "jpg");
+            assert_eq!(fs::read(&wallpaper).unwrap(), fs::read(&source).unwrap());
+            assert_eq!(save_wallpaper(&source, &directory).unwrap(), wallpaper);
+        }
 
         #[test]
         fn saves_a_reusable_png_independent_of_the_gallery_file() {
