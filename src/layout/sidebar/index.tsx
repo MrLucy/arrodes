@@ -5,17 +5,22 @@ import {
   Cpu,
   FolderOpen,
   Images,
+  Keyboard,
   MessageSquareText,
   Mic,
   Network,
   NotebookPen,
   Palette,
   Presentation,
+  Search,
   Settings,
   Settings2,
 } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { Link } from "react-router";
+
+import { Kbd } from "@/components/ui/kbd";
+import { workspaceShortcut } from "@/lib/workspace-navigation";
 
 import { SidebarRow } from "./row";
 
@@ -53,7 +58,13 @@ function SidebarGroup({
   );
 }
 
-const AppSidebar = ({ inSettings }: { inSettings: boolean }) => {
+const AppSidebar = ({
+  inSettings,
+  onSearch,
+}: {
+  inSettings: boolean;
+  onSearch: () => void;
+}) => {
   const desktop = isTauri();
   const [openingDirectory, setOpeningDirectory] = useState(false);
   const [directoryError, setDirectoryError] = useState("");
@@ -76,7 +87,7 @@ const AppSidebar = ({ inSettings }: { inSettings: boolean }) => {
     <aside
       aria-label={inSettings ? "Arrodes 设置" : "Arrodes 工作台"}
       data-tauri-drag-region
-      className="flex w-14 shrink-0 flex-col border-e border-sidebar-border bg-sidebar pb-3 text-sidebar-foreground sm:w-44 lg:w-48"
+      className="flex w-14 shrink-0 flex-col  border-sidebar-border bg-sidebar pb-3 text-sidebar-foreground sm:w-44 lg:w-48"
     >
       <div
         data-tauri-drag-region
@@ -114,6 +125,25 @@ const AppSidebar = ({ inSettings }: { inSettings: boolean }) => {
         className="min-h-0 overflow-y-auto px-2 sm:px-3"
       >
         <div className="flex flex-col gap-3">
+          <button
+            aria-keyshortcuts={
+              workspaceShortcut === "⌘ K" ? "Meta+K" : "Control+K"
+            }
+            aria-label="全局搜索"
+            className={`${sidebarActionClassName} justify-center text-sm sm:justify-start`}
+            onClick={onSearch}
+            title={`全局搜索 (${workspaceShortcut})`}
+            type="button"
+          >
+            <Search
+              aria-hidden="true"
+              className="size-4 shrink-0 stroke-[1.75]"
+            />
+            <span className="sr-only sm:not-sr-only">全局搜索</span>
+            <Kbd className="ml-auto hidden sm:inline-flex">
+              {workspaceShortcut}
+            </Kbd>
+          </button>
           {inSettings ? (
             <>
               <SidebarGroup title="通用">
@@ -122,6 +152,9 @@ const AppSidebar = ({ inSettings }: { inSettings: boolean }) => {
                 </SidebarRow>
                 <SidebarRow icon={Settings2} to="/settings/configuration">
                   配置项
+                </SidebarRow>
+                <SidebarRow icon={Keyboard} to="/settings/shortcuts">
+                  快捷键
                 </SidebarRow>
               </SidebarGroup>
               <SidebarGroup title="模型">
@@ -132,11 +165,11 @@ const AppSidebar = ({ inSettings }: { inSettings: boolean }) => {
                   用量统计
                 </SidebarRow>
               </SidebarGroup>
-              <SidebarGroup title="网络">
+              <ul className="border-t border-sidebar-border pt-2" role="list">
                 <SidebarRow icon={Network} to="/settings/lan">
-                  局域网
+                  设备互传
                 </SidebarRow>
-              </SidebarGroup>
+              </ul>
             </>
           ) : (
             <>
@@ -159,11 +192,11 @@ const AppSidebar = ({ inSettings }: { inSettings: boolean }) => {
                   白板
                 </SidebarRow>
               </SidebarGroup>
-              <SidebarGroup title="连接">
+              <ul className="border-t border-sidebar-border pt-2" role="list">
                 <SidebarRow icon={Network} to="/lan">
-                  局域网
+                  设备互传
                 </SidebarRow>
-              </SidebarGroup>
+              </ul>
             </>
           )}
         </div>

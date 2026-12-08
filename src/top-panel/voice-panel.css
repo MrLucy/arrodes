@@ -8,6 +8,11 @@
   color-scheme: dark;
 }
 
+.voice-panel[data-embedded="true"] {
+  min-height: 8rem;
+  color-scheme: inherit;
+}
+
 .voice-waveform {
   color: var(--link);
   position: absolute;
@@ -30,6 +35,41 @@
   margin-bottom: 6px;
 }
 
+.voice-recording-status {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 18px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .voice-recording-label {
+    background: linear-gradient(
+        105deg,
+        var(--muted-foreground) 36%,
+        var(--foreground) 50%,
+        var(--muted-foreground) 64%
+      )
+      100% 0 / 300% 100%;
+    background-clip: text;
+    color: transparent;
+    animation: voice-recording-label-shimmer 2.8s linear infinite;
+  }
+}
+
+@keyframes voice-recording-label-shimmer {
+  55%,
+  100% {
+    background-position: 0 0;
+  }
+}
+
 .voice-button {
   display: grid;
   flex: none;
@@ -47,7 +87,8 @@
     transform 160ms ease-out;
 }
 
-.voice-button:focus-visible {
+.voice-button:focus-visible,
+.voice-recording-status:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 3px;
 }

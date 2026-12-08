@@ -1,6 +1,6 @@
 import { createHashRouter, redirect } from "react-router";
 
-import { AppLayout } from "@/layout";
+import PermissionLayout from "@/layout/permission";
 import { GalleryPage } from "@/pages/gallery";
 import { LanPage } from "@/pages/lan";
 import { NotFoundPage } from "@/pages/not-found";
@@ -12,12 +12,13 @@ import { AppearancePage } from "@/pages/settings/appearance";
 import { ConfigurationPage } from "@/pages/settings/configuration";
 import { LanSettingsPage } from "@/pages/settings/lan";
 import { ModelConfigPage } from "@/pages/settings/models";
+import { ShortcutsPage } from "@/pages/settings/shortcuts";
 
 export const router = createHashRouter([
   { path: "/top-panel", Component: NotchPanelPage },
   {
     path: "/",
-    Component: AppLayout,
+    Component: PermissionLayout,
     children: [
       { index: true, element: null },
       { path: "uploads", element: null },
@@ -41,6 +42,7 @@ export const router = createHashRouter([
           },
           { path: "appearance", Component: AppearancePage },
           { path: "configuration", Component: ConfigurationPage },
+          { path: "shortcuts", Component: ShortcutsPage },
           { path: "lan", Component: LanSettingsPage },
           { path: "models", Component: ModelConfigPage },
           {

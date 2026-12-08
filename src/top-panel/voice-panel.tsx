@@ -1,6 +1,8 @@
 import "./voice-panel.css";
 
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import {
   LoaderCircle,
   Mic,
@@ -9,7 +11,14 @@ import {
   RotateCcw,
   Square,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { ThinkingOrb } from "thinking-orbs";
+
+import {
+  closeNotchPanel,
+  markNotchPanelContentReady,
+  supportsNotchPanel,
+} from "@/lib/notch-panel";
 
 import {
   captureBody,
@@ -20,11 +29,23 @@ import {
 import workletUrl from "./voice-capture-worklet.js?url&no-inline";
 import { drawVoiceWaveform } from "./voice-waveform";
 
-function VoicePanel() {
+type PanelCapture = VoiceCapture & { closeOnSave?: boolean };
+type UnsavedRecording = { body: Uint8Array; closeOnSave: boolean };
+
+function VoicePanel({
+  recordingRequest,
+  onCloseBlockedChange,
+  onRequestClose,
+}: {
+  recordingRequest?: { startOnly: boolean };
+  onCloseBlockedChange?: (blocked: boolean) => void;
+  onRequestClose?: () => void;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const audio = useRef<HTMLAudioElement>(null);
-  const capture = useRef<VoiceCapture | null>(null);
-  const unsaved = useRef<Uint8Array | null>(null);
+  const capture = useRef<PanelCapture | null>(null);
+  const unsaved = useRef<UnsavedRecording | null>(null);
+  const mounted = useRef(false);
   const [phase, setPhase] = useState<
     "idle" | "requesting" | "recording" | "stopping" | "saving" | "save-failed"
   >("idle");
@@ -32,8 +53,10 @@ function VoicePanel() {
   const [recordingUrl, setRecordingUrl] = useState("");
   const [playing, setPlaying] = useState(false);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
       const current = capture.current;
       capture.current = null;
       if (!current) return;
@@ -43,32 +66,44 @@ function VoicePanel() {
         const body = captureBody(current);
         if (body) void invoke("save_recording", body).catch(console.error);
       }
-    },
-    [],
-  );
+    };
+  }, []);
 
-  async function saveRecording(body: Uint8Array) {
-    unsaved.current = body;
-    setError("");
-    setPhase("saving");
+  async function dismissPanel() {
     try {
-      const path = await invoke<string>("save_recording", body);
-      unsaved.current = null;
-      setRecordingUrl(convertFileSrc(path));
-      setPhase("idle");
-    } catch (reason) {
-      setPhase("save-failed");
-      setError(typeof reason === "string" ? reason : "保存失败，请重试。");
+      if (onRequestClose) onRequestClose();
+      else await closeNotchPanel();
+    } catch {
+      if (mounted.current) setError("无法收起录音面板。");
     }
   }
 
-  function finishRecording(session: VoiceCapture) {
+  async function saveRecording(recording: UnsavedRecording) {
+    unsaved.current = null;
+    setError("");
+    setPhase("saving");
+    let path: string;
+    try {
+      path = await invoke<string>("save_recording", recording.body);
+    } catch (reason) {
+      unsaved.current = recording;
+      setPhase("save-failed");
+      setError(typeof reason === "string" ? reason : "保存失败，请重试。");
+      return;
+    }
+    if (!mounted.current) return;
+    setRecordingUrl(convertFileSrc(path));
+    if (recording.closeOnSave) await dismissPanel();
+    if (mounted.current) setPhase("idle");
+  }
+
+  function finishRecording(session: PanelCapture) {
     if (capture.current !== session) return;
     capture.current = null;
     releaseCapture(session);
     const body = captureBody(session);
     if (body) {
-      void saveRecording(body);
+      void saveRecording({ body, closeOnSave: session.closeOnSave ?? false });
     } else {
       setPhase("idle");
       setError("未录到音频，请重试。");
@@ -85,15 +120,12 @@ function VoicePanel() {
     audio.current?.pause();
     setError("");
     setPhase("requesting");
-    let current: VoiceCapture | undefined;
+    let current: PanelCapture | undefined;
     try {
       const context = new AudioContext();
-      const session: VoiceCapture = { context, chunks: [] };
+      const session: PanelCapture = { context, chunks: [] };
       current = session;
       capture.current = session;
-      await context.resume();
-      if (capture.current !== session) return;
-
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       if (capture.current !== session) {
         stream.getTracks().forEach((track) => track.stop());
@@ -101,11 +133,13 @@ function VoicePanel() {
       }
 
       session.stream = stream;
+      // An active capture lets Chromium resume audio without a WebView gesture.
+      await context.resume();
+      if (capture.current !== session) return;
+
       await context.audioWorklet.addModule(workletUrl);
       if (capture.current !== session) return;
 
-      const analyser = context.createAnalyser();
-      analyser.fftSize = 2048;
       const source = context.createMediaStreamSource(stream);
       const processor = new AudioWorkletNode(context, "voice-capture", {
         channelCount: 1,
@@ -126,11 +160,13 @@ function VoicePanel() {
         });
       });
 
-      source.connect(analyser);
       source.connect(processor);
       // The processor writes no output samples, so the microphone is never monitored.
       processor.connect(context.destination);
       if (canvas.current) {
+        const analyser = context.createAnalyser();
+        analyser.fftSize = 2048;
+        source.connect(analyser);
         session.stopWaveform = drawVoiceWaveform(canvas.current, analyser);
       }
       setRecordingUrl("");
@@ -145,9 +181,66 @@ function VoicePanel() {
     }
   }
 
-  function stopRecording() {
+  const handleRecordingRequest = useEffectEvent((startOnly: boolean) => {
+    if (phase === "idle") void startRecording();
+    else if (startOnly) return;
+    else if (phase === "recording" || phase === "requesting")
+      stopRecording(true);
+    else if (phase === "save-failed" && unsaved.current) {
+      void saveRecording(unsaved.current);
+    }
+  });
+
+  useEffect(() => {
+    if (!recordingRequest) return;
+    const task = window.setTimeout(
+      () => handleRecordingRequest(recordingRequest.startOnly),
+      0,
+    );
+    return () => window.clearTimeout(task);
+  }, [recordingRequest]);
+
+  const closeBlocked =
+    phase === "recording" || phase === "stopping" || phase === "saving";
+  useEffect(() => {
+    onCloseBlockedChange?.(closeBlocked);
+  }, [closeBlocked, onCloseBlockedChange]);
+
+  useEffect(() => {
+    if (!supportsNotchPanel) return;
+    let active = true;
+    const subscription = listen<boolean>(
+      "notch-panel:recording-requested",
+      ({ payload }) => {
+        if (active) handleRecordingRequest(payload);
+      },
+      { target: getCurrentWebviewWindow().label },
+    );
+
+    // The native panel can issue a recording request as soon as it is shown.
+    void subscription
+      .then(() => {
+        if (active) return markNotchPanelContentReady("voice");
+      })
+      .catch(console.error);
+
+    return () => {
+      active = false;
+      void subscription.then((unlisten) => unlisten()).catch(console.error);
+    };
+  }, []);
+
+  function stopRecording(closeOnSave = false) {
     const session = capture.current;
-    if (!session?.processor || session.stopTimer !== undefined) return;
+    if (!session || session.stopTimer !== undefined) return;
+    if (!session.processor) {
+      capture.current = null;
+      releaseCapture(session);
+      setPhase("idle");
+      if (closeOnSave) void dismissPanel();
+      return;
+    }
+    session.closeOnSave = closeOnSave;
     setPhase("stopping");
     session.processor.port.postMessage("stop");
     session.stopTimer = window.setTimeout(
@@ -179,7 +272,9 @@ function VoicePanel() {
     }
   }
 
+  const embedded = onRequestClose !== undefined;
   const recording = phase === "recording" || phase === "stopping";
+  const showRecordingStatus = !embedded && phase === "recording";
   const pending =
     phase === "requesting" || phase === "stopping" || phase === "saving";
   const controlLabel = {
@@ -196,20 +291,41 @@ function VoicePanel() {
     <section
       aria-label="录音"
       className="voice-panel"
+      data-embedded={embedded}
       data-recording={recording}
       data-error={Boolean(error)}
     >
-      <canvas ref={canvas} className="voice-waveform" aria-hidden="true" />
+      {embedded && (
+        <canvas ref={canvas} className="voice-waveform" aria-hidden="true" />
+      )}
       <div className="voice-controls">
         <button
           type="button"
-          className="voice-button voice-record"
+          className={
+            showRecordingStatus
+              ? "voice-recording-status"
+              : "voice-button voice-record"
+          }
           aria-label={controlLabel}
           title={controlLabel}
           disabled={pending}
           onClick={activateRecordButton}
         >
-          {pending ? (
+          {showRecordingStatus ? (
+            <>
+              <ThinkingOrb
+                state="composing"
+                size={64}
+                aria-hidden="true"
+                style={{
+                  width: "min(48px, calc(100dvh - 12px))",
+                  height: "auto",
+                  aspectRatio: 1,
+                }}
+              />
+              <span className="voice-recording-label">录制中</span>
+            </>
+          ) : pending ? (
             <LoaderCircle
               aria-hidden="true"
               className="motion-safe:animate-spin"
@@ -239,6 +355,9 @@ function VoicePanel() {
           </button>
         )}
       </div>
+      <span className="sr-only" role="status">
+        {phase === "recording" ? "正在录音" : pending ? controlLabel : ""}
+      </span>
       {recordingUrl && (
         <audio
           ref={audio}
@@ -248,9 +367,6 @@ function VoicePanel() {
           onEnded={() => setPlaying(false)}
         />
       )}
-      <span className="sr-only" role="status">
-        {phase === "recording" ? "正在录音" : pending ? controlLabel : ""}
-      </span>
       {error && (
         <p className="voice-error" role="alert">
           {error}

@@ -50,6 +50,8 @@ const fileTypeIcons = new Map([
   ["docx", docIcon],
   ["md", markdownIcon],
   ["markdown", markdownIcon],
+  ["m4v", mp4Icon],
+  ["mov", mp4Icon],
   ["mp3", mp3Icon],
   ["mp4", mp4Icon],
   ["pdf", pdfIcon],

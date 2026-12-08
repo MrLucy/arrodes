@@ -17,7 +17,7 @@ export function NotchPanelPage() {
   const activePanel = content ?? "upload-file";
 
   useEffect(() => {
-    if (!supportsNotchPanel) return;
+    if (!supportsNotchPanel || activePanel === "voice") return;
     void markNotchPanelContentReady(activePanel).catch(console.error);
   }, [activePanel]);
 
