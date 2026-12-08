@@ -60,6 +60,22 @@ pub fn has_image_extension(path: &Path) -> bool {
         })
 }
 
+/// Container formats iOS and macOS use for camera clips and screen recordings.
+pub fn has_video_extension(path: &Path) -> bool {
+    path.extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| {
+            matches!(
+                extension.to_ascii_lowercase().as_str(),
+                "mov" | "mp4" | "m4v"
+            )
+        })
+}
+
+pub fn has_media_extension(path: &Path) -> bool {
+    has_image_extension(path) || has_video_extension(path)
+}
+
 pub fn read(path: &Path) -> Option<ImageMetadata> {
     if path
         .extension()

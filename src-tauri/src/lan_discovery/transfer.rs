@@ -493,7 +493,7 @@ fn send_selection(
 
 fn main_window(window: &WebviewWindow) -> Result<(), String> {
     if window.label() != "main" {
-        return Err("请在主窗口操作局域网传输。".into());
+        return Err("请在主窗口操作设备互传。".into());
     }
     Ok(())
 }
@@ -651,7 +651,7 @@ pub(crate) async fn send_lan_files(
         })
     })
     .await
-    .map_err(|error| format!("无法执行局域网传输：{error}"))?
+    .map_err(|error| format!("无法执行传输：{error}"))?
 }
 
 #[tauri::command]

@@ -17,9 +17,12 @@ use tempfile::NamedTempFile;
 
 use crate::{
     app_config::{AppConfig, config_path, with_storage_lock},
-    database::{self, GalleryImageFile, PhotoTag},
-    image_metadata::{self, CaptureMetadata, has_image_extension},
+    database::{self, GalleryImageFile, MediaKind, PhotoTag},
+    image_metadata::{
+        self, CaptureMetadata, has_image_extension, has_media_extension, has_video_extension,
+    },
     model_config::ModelClient,
+    video_metadata::{self, VideoMetadata},
 };
 
 pub mod scan;
@@ -139,11 +142,21 @@ impl StoragePaths {
 
     fn load(&self) -> Result<PathBuf, String> {
         let mut config = AppConfig::open(&self.config_file)?;
+        let configured = self.configured_directory(&config)?;
+        let directory = configured.as_ref().unwrap_or(&self.default_directory);
+        if directory == &self.default_directory {
+            fs::create_dir_all(directory)
+                .map_err(|error| format!("无法创建默认画廊目录。{error}"))?;
+        }
+        if configured.is_none() {
+            config.set(GALLERY_DIRECTORY_KEY, directory)?;
+        }
+        Ok(directory.clone())
+    }
+
+    fn configured_directory(&self, config: &AppConfig<'_>) -> Result<Option<PathBuf>, String> {
         let Some(directory) = config.get::<PathBuf>(GALLERY_DIRECTORY_KEY)? else {
-            fs::create_dir_all(&self.default_directory)
-                .map_err(|error| format!("无法初始化默认画廊目录。{error}"))?;
-            config.set(GALLERY_DIRECTORY_KEY, &self.default_directory)?;
-            return Ok(self.default_directory.clone());
+            return Ok(None);
         };
         if !directory.is_absolute()
             || directory
@@ -152,11 +165,7 @@ impl StoragePaths {
         {
             return Err("config.json 中的画廊路径无效，请重新选择目录或恢复默认。".into());
         }
-        if directory == self.default_directory {
-            fs::create_dir_all(&directory)
-                .map_err(|error| format!("无法创建默认画廊目录。{error}"))?;
-        }
-        Ok(directory)
+        Ok(Some(directory))
     }
 
     fn save(&self, directory: &Path) -> Result<(), String> {
@@ -343,7 +352,7 @@ fn sync_gallery_directory(
 
     for entry in entries {
         let path = entry.path();
-        if !has_image_extension(&path) || !entry.file_type().is_ok_and(|kind| kind.is_file()) {
+        if !has_media_extension(&path) || !entry.file_type().is_ok_and(|kind| kind.is_file()) {
             continue;
         }
         let Ok(filename) = entry.file_name().into_string() else {
@@ -378,6 +387,14 @@ fn sync_gallery_directory(
                 Vec::new()
             };
             database::save_image(db, &path, &filename, &file, image, &tags, None)?;
+            visible.insert(path);
+            continue;
+        }
+        if has_video_extension(&path)
+            && let Some(video) = video_metadata::read(&path)
+        {
+            let capture = video_metadata::read_capture_metadata(&path);
+            database::save_video(db, &path, &filename, &file, video, capture, &[], None)?;
             visible.insert(path);
         }
     }
@@ -511,15 +528,36 @@ fn read_gallery_contents(
 pub async fn list_gallery_images(
     window: WebviewWindow,
     folder: Option<String>,
+    photo_path: Option<PathBuf>,
 ) -> Result<GalleryImageList, String> {
     require_main_window(&window)?;
     let app = window.app_handle();
     let contents = with_storage(app, |paths| {
-        read_active_gallery(
+        let root = paths.load()?;
+        let mut contents = read_active_gallery(
             &paths,
-            paths.load()?,
+            root.clone(),
             GalleryScope::Directory(folder.as_deref()),
-        )
+        )?;
+        if let Some(photo) =
+            photo_path.filter(|path| !contents.files.iter().any(|image| &image.path == path))
+        {
+            let db = database::open(&paths.app_data_dir)?;
+            validate_gallery_source(&db, &root, &paths.default_directory, &photo)?;
+            if let Some(parent) = photo
+                .parent()
+                .filter(|parent| *parent != contents.directory)
+            {
+                let image = database::list_images(&db, parent, false)?
+                    .into_iter()
+                    .find(|image| image.path == photo)
+                    .ok_or("这张图片已不在画廊中。")?;
+                if !is_legacy_example(&image) {
+                    contents.files.push(image);
+                }
+            }
+        }
+        Ok(contents)
     })?;
 
     let scope = app.asset_protocol_scope();
@@ -529,6 +567,35 @@ pub async fn list_gallery_images(
             .map_err(|error| error.to_string())?;
     }
     Ok(contents)
+}
+
+pub(crate) fn gallery_search_roots(app: &AppHandle) -> Result<(PathBuf, PathBuf), String> {
+    let paths = StoragePaths::new(app)?;
+    let config = AppConfig::open(&paths.config_file)?;
+    let root = paths
+        .configured_directory(&config)?
+        .unwrap_or_else(|| paths.default_directory.clone());
+    Ok((root, paths.default_directory))
+}
+
+pub(crate) fn prepare_gallery_search(app: &AppHandle) -> Result<Vec<String>, String> {
+    with_storage(app, |paths| {
+        let contents = read_active_gallery(&paths, paths.load()?, GalleryScope::All)?;
+        Ok(contents
+            .folders
+            .into_iter()
+            .map(|folder| folder.name)
+            .collect())
+    })
+}
+
+pub(crate) fn is_searchable_photo(
+    db: &Connection,
+    root: &Path,
+    default_root: &Path,
+    photo: &Path,
+) -> bool {
+    validate_gallery_source(db, root, default_root, photo).is_ok()
 }
 
 pub(crate) fn workspace_gallery(app: &AppHandle) -> Result<Vec<GalleryImageFile>, String> {
@@ -712,8 +779,8 @@ fn validate_gallery_source(
     let directory = source.parent().ok_or("图片路径无效。")?;
     let metadata = fs::symlink_metadata(source)
         .ok()
-        .filter(|metadata| metadata.is_file() && has_image_extension(source))
-        .ok_or("图片已不存在或无法读取。")?;
+        .filter(|metadata| metadata.is_file() && has_media_extension(source))
+        .ok_or("图片或视频已不存在或无法读取。")?;
     let in_gallery = is_gallery_descendant(root, directory);
     if !(in_gallery || directory == default_root && database::is_uploaded_image(db, source)?) {
         return Err("只能操作当前画廊中的图片。".into());
@@ -1114,7 +1181,8 @@ pub async fn analyze_gallery_folder(
         .files
         .into_iter()
         .filter(|photo| {
-            (request.selected_only || photo.directory == listing.directory)
+            photo.kind == MediaKind::Image
+                && (request.selected_only || photo.directory == listing.directory)
                 && request.paths.contains(&photo.path)
         })
         .collect();
@@ -1340,9 +1408,13 @@ fn load_photo_capture_metadata(
 ) -> Result<Option<CaptureMetadata>, String> {
     database::photo_capture_metadata(db, path, || {
         if !fs::symlink_metadata(path).is_ok_and(|file| file.is_file()) {
-            return Err("图片已不存在或无法读取。".into());
+            return Err("图片或视频已不存在或无法读取。".into());
         }
-        Ok(image_metadata::read_capture_metadata(path))
+        if has_video_extension(path) {
+            Ok(video_metadata::read_capture_metadata(path))
+        } else {
+            Ok(image_metadata::read_capture_metadata(path))
+        }
     })
 }
 
@@ -1358,11 +1430,94 @@ pub async fn get_gallery_photo_capture_metadata(
 }
 
 #[cfg(target_os = "macos")]
+const VIDEO_POSTER_DIRECTORY: &str = "video-posters";
+#[cfg(target_os = "macos")]
+const VIDEO_POSTER_MAX_SIZE: u32 = 720;
+#[cfg(target_os = "macos")]
+const VIDEO_POSTER_SECONDS: f64 = 0.5;
+
+/// A still frame standing in for a clip in the grid, preview strip and details pane.
+#[cfg(target_os = "macos")]
+fn write_video_poster(app_data_dir: &Path, path: &Path) -> Result<Option<PathBuf>, String> {
+    use std::os::unix::ffi::OsStrExt;
+
+    if !has_video_extension(path) {
+        return Ok(None);
+    }
+    let file = match fs::symlink_metadata(path) {
+        Ok(file) if file.is_file() => file,
+        _ => return Ok(None),
+    };
+    let mut key = Sha256::new();
+    key.update(path.as_os_str().as_bytes());
+    key.update(database::file_stamp(&file));
+    key.update(file.len().to_le_bytes());
+    let directory = app_data_dir.join(VIDEO_POSTER_DIRECTORY);
+    let poster = directory.join(format!("{:x}.jpg", key.finalize()));
+
+    if !poster.is_file() {
+        fs::create_dir_all(&directory).map_err(|error| format!("无法创建封面缓存。{error}"))?;
+        let staged = NamedTempFile::new_in(&directory)
+            .map_err(|error| format!("无法创建封面缓存。{error}"))?;
+        if !video_metadata::write_poster(
+            path,
+            VIDEO_POSTER_SECONDS,
+            VIDEO_POSTER_MAX_SIZE,
+            staged.path(),
+        ) {
+            return Ok(None);
+        }
+        // Another gallery read may have written the same poster first.
+        if let Err(error) = staged.persist(&poster)
+            && !poster.is_file()
+        {
+            return Err(format!("无法保存视频封面。{error}"));
+        }
+    }
+    Ok(Some(poster))
+}
+
+#[tauri::command]
+pub async fn get_gallery_video_poster(
+    window: WebviewWindow,
+    path: PathBuf,
+) -> Result<Option<PathBuf>, String> {
+    require_main_window(&window)?;
+
+    #[cfg(target_os = "macos")]
+    {
+        let app = window.app_handle();
+        let app_data_dir = app
+            .path()
+            .app_data_dir()
+            .map_err(|error| format!("无法定位应用数据目录。{error}"))?;
+        let poster =
+            tauri::async_runtime::spawn_blocking(move || write_video_poster(&app_data_dir, &path))
+                .await
+                .map_err(|error| error.to_string())??;
+        if let Some(poster) = &poster {
+            app.asset_protocol_scope()
+                .allow_file(poster)
+                .map_err(|error| error.to_string())?;
+        }
+        Ok(poster)
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = path;
+        Ok(None)
+    }
+}
+
+#[cfg(target_os = "macos")]
 pub struct UploadRecord {
     pub id: i64,
     pub filename: String,
     pub bytes: u64,
-    pub image_path: Option<PathBuf>,
+    pub kind: Option<MediaKind>,
+    /// Gallery copy of an image or clip; plain files only keep an upload record.
+    pub media_path: Option<PathBuf>,
 }
 
 #[cfg(target_os = "macos")]
@@ -1436,6 +1591,41 @@ fn save_uploaded_analysis(
 }
 
 #[cfg(target_os = "macos")]
+enum ArchivedMedia {
+    Image(image_metadata::ImageMetadata),
+    Video(VideoMetadata),
+}
+
+#[cfg(target_os = "macos")]
+impl ArchivedMedia {
+    fn read(path: &Path) -> Option<Self> {
+        if let Some(image) = image_metadata::read(path) {
+            return Some(Self::Image(image));
+        }
+        video_metadata::read(path).map(Self::Video)
+    }
+
+    /// File extension for the archived copy, so player and decoder stay aligned.
+    fn extension(&self, source: &Path) -> String {
+        match self {
+            Self::Image(image) => image.extension.to_owned(),
+            Self::Video(_) => source
+                .extension()
+                .and_then(|extension| extension.to_str())
+                .map(str::to_ascii_lowercase)
+                .unwrap_or_else(|| "mov".into()),
+        }
+    }
+
+    fn kind(&self) -> MediaKind {
+        match self {
+            Self::Image(_) => MediaKind::Image,
+            Self::Video(_) => MediaKind::Video,
+        }
+    }
+}
+
+#[cfg(target_os = "macos")]
 fn save_upload(paths: &StoragePaths, path: &Path) -> Result<UploadRecord, String> {
     let file = fs::metadata(path).map_err(|error| format!("读取文件失败。{error}"))?;
     if !file.is_file() || !path.is_absolute() {
@@ -1445,31 +1635,32 @@ fn save_upload(paths: &StoragePaths, path: &Path) -> Result<UploadRecord, String
         .file_name()
         .and_then(|name| name.to_str())
         .ok_or("无法读取文件名。")?;
-    let image = image_metadata::read(path);
+    let media = ArchivedMedia::read(path);
     let bytes = file.len();
 
     // Keep the copied file temporary until the linked database records commit.
-    let archived = if let Some(image) = image {
+    let archived = if let Some(media) = media {
+        let extension = media.extension(path);
         let copy = || -> io::Result<_> {
             fs::create_dir_all(&paths.default_directory)?;
             let mut archive = tempfile::Builder::new()
                 .prefix(UPLOAD_FILE_PREFIX)
-                .suffix(&format!(".{}", image.extension))
+                .suffix(&format!(".{extension}"))
                 .tempfile_in(&paths.default_directory)?;
             io::copy(&mut fs::File::open(path)?, &mut archive)?;
             archive.as_file().sync_all()?;
             let metadata = archive.as_file().metadata()?;
             Ok((archive, metadata))
         };
-        let (archive, metadata) = copy().map_err(|error| format!("无法归档图片。{error}"))?;
+        let (archive, metadata) = copy().map_err(|error| format!("无法归档文件。{error}"))?;
         if metadata.len() != bytes
             || fs::metadata(path).ok().is_none_or(|current| {
                 current.len() != file.len() || current.modified().ok() != file.modified().ok()
             })
         {
-            return Err("图片在上传过程中已修改，请重试。".into());
+            return Err("文件在上传过程中已修改，请重试。".into());
         }
-        Some((archive, metadata, image))
+        Some((archive, metadata, media))
     } else {
         None
     };
@@ -1477,25 +1668,39 @@ fn save_upload(paths: &StoragePaths, path: &Path) -> Result<UploadRecord, String
     let mut db = database::open(&paths.app_data_dir)?;
     let transaction = db.transaction().map_err(database::db_error)?;
     let id = database::record_upload(&transaction, path, filename, bytes)?;
-    if let Some((archive, metadata, image)) = archived {
-        database::save_image(
-            &transaction,
-            archive.path(),
-            filename,
-            &metadata,
-            image,
-            &[],
-            Some(id),
-        )?;
+    if let Some((archive, metadata, media)) = archived {
+        let kind = media.kind();
+        match media {
+            ArchivedMedia::Image(image) => database::save_image(
+                &transaction,
+                archive.path(),
+                filename,
+                &metadata,
+                image,
+                &[],
+                Some(id),
+            )?,
+            ArchivedMedia::Video(video) => database::save_video(
+                &transaction,
+                archive.path(),
+                filename,
+                &metadata,
+                video,
+                video_metadata::read_capture_metadata(path),
+                &[],
+                Some(id),
+            )?,
+        }
         transaction.commit().map_err(database::db_error)?;
-        let image_path = archive.path().to_path_buf();
+        let media_path = archive.path().to_path_buf();
         let mut archive = archive;
         archive.disable_cleanup(true);
         return Ok(UploadRecord {
             id,
             filename: filename.into(),
             bytes,
-            image_path: Some(image_path),
+            kind: Some(kind),
+            media_path: Some(media_path),
         });
     }
     transaction.commit().map_err(database::db_error)?;
@@ -1503,7 +1708,8 @@ fn save_upload(paths: &StoragePaths, path: &Path) -> Result<UploadRecord, String
         id,
         filename: filename.into(),
         bytes,
-        image_path: None,
+        kind: None,
+        media_path: None,
     })
 }
 
@@ -1579,7 +1785,7 @@ mod tests {
         let original = root.join("original.webp");
         fs::write(&original, TEST_WEBP).unwrap();
         let upload = save_upload(&paths, &original).unwrap();
-        let copy = upload.image_path.unwrap();
+        let copy = upload.media_path.unwrap();
         paths.save(&root).unwrap();
         read_active_gallery(&paths, root.clone(), GalleryScope::Directory(None)).unwrap();
 
@@ -1937,7 +2143,7 @@ mod tests {
         let original = include_bytes!("../tests/fixtures/capture-metadata.jpg");
         fs::write(&source, original).unwrap();
 
-        let archive = save_upload(&paths, &source).unwrap().image_path.unwrap();
+        let archive = save_upload(&paths, &source).unwrap().media_path.unwrap();
         fs::remove_file(source).unwrap();
         assert_eq!(fs::read(&archive).unwrap(), original);
 
@@ -2005,7 +2211,7 @@ mod tests {
         let photo = temp.path().join("照片.heic");
         let original = include_bytes!("../tests/fixtures/capture-metadata.heic");
         fs::write(&photo, original).unwrap();
-        let archived = save_upload(&paths, &photo).unwrap().image_path.unwrap();
+        let archived = save_upload(&paths, &photo).unwrap().media_path.unwrap();
         let top = read_active_gallery(&paths, root.clone(), GalleryScope::Directory(None)).unwrap();
         assert_eq!(top.files.len(), 1);
         assert_eq!(top.files[0].path, archived);
@@ -2172,7 +2378,7 @@ mod tests {
         let source = temp.path().join("照片.webp");
         fs::write(&source, TEST_WEBP).unwrap();
         let upload = save_upload(&paths, &source).unwrap();
-        let archive = upload.image_path.unwrap();
+        let archive = upload.media_path.unwrap();
         let root = &paths.default_directory;
         fs::create_dir(root.join("旅行")).unwrap();
 
@@ -2220,7 +2426,105 @@ mod tests {
 
     #[cfg(target_os = "macos")]
     #[test]
-    fn persists_each_upload_and_archives_only_images() {
+    fn indexes_uploaded_clips_alongside_images() {
+        let temp = tempfile::tempdir().unwrap();
+        let paths = storage_paths(temp.path());
+        fs::create_dir_all(&paths.default_directory).unwrap();
+        let clip = temp.path().join("招牌.mov");
+        fs::copy(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/gallery-video.mov"),
+            &clip,
+        )
+        .unwrap();
+
+        let upload = save_upload(&paths, &clip).unwrap();
+        assert_eq!(upload.kind, Some(database::MediaKind::Video));
+        let archived = upload.media_path.unwrap();
+        assert_eq!(archived.extension().unwrap(), "mov");
+        assert_eq!(fs::read(&archived).unwrap(), fs::read(&clip).unwrap());
+
+        let db = database::open(&paths.app_data_dir).unwrap();
+        let contents = read_gallery_contents(
+            &db,
+            paths.default_directory.clone(),
+            true,
+            GalleryScope::Directory(None),
+        )
+        .unwrap();
+        let video = contents
+            .files
+            .iter()
+            .find(|file| file.path == archived)
+            .expect("the archived clip should be listed in the gallery");
+        assert_eq!(video.kind, database::MediaKind::Video);
+        assert_eq!((video.width, video.height), (640, 360));
+        assert!(video.duration_seconds.unwrap() > 1.9);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn keeps_device_time_and_location_for_uploaded_clips() {
+        let temp = tempfile::tempdir().unwrap();
+        let paths = storage_paths(temp.path());
+        fs::create_dir_all(&paths.default_directory).unwrap();
+        let clip = temp.path().join("招牌.mov");
+        fs::copy(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/gallery-video-location.mov"),
+            &clip,
+        )
+        .unwrap();
+        let archived = save_upload(&paths, &clip).unwrap().media_path.unwrap();
+
+        let db = database::open(&paths.app_data_dir).unwrap();
+        let listed = database::list_images(&db, &paths.default_directory, true)
+            .unwrap()
+            .into_iter()
+            .find(|file| file.path == archived)
+            .unwrap();
+        assert_eq!(listed.captured_at.as_deref(), Some("2026:12:06 22:09:08"));
+
+        let capture = database::photo_capture_metadata(&db, &archived, || {
+            Ok(video_metadata::read_capture_metadata(&archived))
+        })
+        .unwrap()
+        .expect("the clip records capture data");
+        assert_eq!(capture.model.as_deref(), Some("iPhone 13 Pro Max"));
+        assert_eq!(capture.utc_offset.as_deref(), Some("+08:00"));
+        assert!((capture.latitude.unwrap() - 36.7074).abs() < 0.0001);
+        assert!((capture.longitude.unwrap() - 117.2344).abs() < 0.0001);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn caches_a_poster_frame_for_uploaded_clips() {
+        let temp = tempfile::tempdir().unwrap();
+        let paths = storage_paths(temp.path());
+        fs::create_dir_all(&paths.default_directory).unwrap();
+        let clip = temp.path().join("招牌.mov");
+        fs::copy(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/gallery-video.mov"),
+            &clip,
+        )
+        .unwrap();
+        let archived = save_upload(&paths, &clip).unwrap().media_path.unwrap();
+
+        let first = write_video_poster(&paths.app_data_dir, &archived)
+            .unwrap()
+            .expect("an archived clip should get a poster");
+        assert_eq!(first.extension().unwrap(), "jpg");
+        let stamp = fs::metadata(&first).unwrap().modified().unwrap();
+
+        let second = write_video_poster(&paths.app_data_dir, &archived)
+            .unwrap()
+            .unwrap();
+        assert_eq!(first, second);
+        assert_eq!(fs::metadata(&second).unwrap().modified().unwrap(), stamp);
+        assert!(write_video_poster(&paths.app_data_dir, &clip.join("missing")).is_ok());
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn persists_each_upload_and_archives_decodable_files() {
         let temp = tempfile::tempdir().unwrap();
         let paths = storage_paths(temp.path());
         let text_file = temp.path().join("notes.txt");
@@ -2234,20 +2538,20 @@ mod tests {
         assert!(
             save_upload(&paths, &text_file)
                 .unwrap()
-                .image_path
+                .media_path
                 .is_none()
         );
         let first = save_upload(&paths, &image_file)
             .unwrap()
-            .image_path
+            .media_path
             .unwrap();
         let second = save_upload(&paths, &image_file)
             .unwrap()
-            .image_path
+            .media_path
             .unwrap();
         let raster = save_upload(&paths, &raster_file)
             .unwrap()
-            .image_path
+            .media_path
             .unwrap();
         assert_ne!(first, second);
         assert_eq!(first.parent(), Some(paths.default_directory.as_path()));

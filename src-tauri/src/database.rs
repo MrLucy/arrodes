@@ -6,11 +6,36 @@ use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
 
 use crate::image_metadata::{CaptureMetadata, ImageMetadata};
+use crate::video_metadata::VideoMetadata;
 
 #[derive(Debug, Deserialize, PartialEq, Serialize)]
 pub struct PhotoTag {
     pub name: String,
     pub color: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum MediaKind {
+    Image,
+    Video,
+}
+
+impl MediaKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Image => "image",
+            Self::Video => "video",
+        }
+    }
+
+    fn from_str(value: &str) -> Self {
+        if value == "video" {
+            Self::Video
+        } else {
+            Self::Image
+        }
+    }
 }
 
 #[derive(Serialize)]
@@ -23,6 +48,8 @@ pub struct GalleryImageFile {
     pub width: u32,
     pub height: u32,
     pub resolution: String,
+    pub kind: MediaKind,
+    pub duration_seconds: Option<f64>,
     pub uploaded: bool,
     pub tags: Vec<PhotoTag>,
     pub captured_at: Option<String>,
@@ -91,6 +118,8 @@ const SCHEMA: &str = "
         width INTEGER NOT NULL CHECK (width > 0),
         height INTEGER NOT NULL CHECK (height > 0),
         resolution TEXT GENERATED ALWAYS AS (width || ' × ' || height) STORED,
+        kind TEXT NOT NULL DEFAULT 'image' CHECK (kind IN ('image', 'video')),
+        duration_seconds REAL,
         rgb_histogram TEXT,
         tags TEXT NOT NULL DEFAULT '[]',
         file_stamp TEXT NOT NULL,
@@ -268,6 +297,7 @@ pub fn initialize(app_data_dir: &Path) -> Result<(), String> {
     let catalog = db
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(db_error)?;
+    crate::global_search::migrate(&catalog)?;
     // Keep the previous catalog available as an archive when upgrading its schema.
     if has_column(&catalog, "voice_type", "age")? {
         catalog
@@ -331,6 +361,8 @@ pub fn open(app_data_dir: &Path) -> Result<Connection, String> {
     connection.execute_batch(SCHEMA).map_err(db_error)?;
     let migrate_note_folders = !has_column(&connection, "note_folders", "parent_id")?;
     if !has_column(&connection, "gallery_images", "capture_metadata")?
+        || !has_column(&connection, "gallery_images", "kind")?
+        || !has_column(&connection, "gallery_images", "duration_seconds")?
         || !has_column(&connection, "recordings", "name")?
         || !has_column(&connection, "recordings", "group_id")?
         || !has_column(&connection, "daily_model_usage", "images")?
@@ -350,6 +382,22 @@ pub fn open(app_data_dir: &Path) -> Result<Connection, String> {
             migration
                 .execute(
                     "ALTER TABLE gallery_images ADD COLUMN capture_metadata TEXT",
+                    [],
+                )
+                .map_err(db_error)?;
+        }
+        if !has_column(&migration, "gallery_images", "kind")? {
+            migration
+                .execute(
+                    "ALTER TABLE gallery_images ADD COLUMN kind TEXT NOT NULL DEFAULT 'image'",
+                    [],
+                )
+                .map_err(db_error)?;
+        }
+        if !has_column(&migration, "gallery_images", "duration_seconds")? {
+            migration
+                .execute(
+                    "ALTER TABLE gallery_images ADD COLUMN duration_seconds REAL",
                     [],
                 )
                 .map_err(db_error)?;
@@ -523,6 +571,53 @@ pub fn record_upload(
     Ok(db.last_insert_rowid())
 }
 
+struct MediaRow<'a> {
+    path: &'a Path,
+    filename: &'a str,
+    file: &'a fs::Metadata,
+    kind: MediaKind,
+    width: u32,
+    height: u32,
+    histogram: Option<String>,
+    tags: &'a [PhotoTag],
+    upload_id: Option<i64>,
+    capture: Option<String>,
+    duration_seconds: Option<f64>,
+}
+
+fn write_media(db: &Connection, row: MediaRow<'_>) -> Result<(), String> {
+    let directory = row.path.parent().ok_or("无法读取文件所在目录。")?;
+    let tags = serde_json::to_string(row.tags).map_err(|error| error.to_string())?;
+    db.execute(
+        "INSERT INTO gallery_images (
+            path, directory, filename, bytes, width, height, kind, duration_seconds,
+            rgb_histogram, tags, file_stamp, upload_id, capture_metadata
+        ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)
+        ON CONFLICT(path) DO UPDATE SET
+            bytes = excluded.bytes, width = excluded.width, height = excluded.height,
+            kind = excluded.kind, duration_seconds = excluded.duration_seconds,
+            rgb_histogram = excluded.rgb_histogram, file_stamp = excluded.file_stamp,
+            capture_metadata = excluded.capture_metadata",
+        params![
+            path_text(row.path)?,
+            path_text(directory)?,
+            row.filename,
+            sql_bytes(row.file.len())?,
+            row.width,
+            row.height,
+            row.kind.as_str(),
+            row.duration_seconds,
+            row.histogram,
+            tags,
+            file_stamp(row.file),
+            row.upload_id,
+            row.capture
+        ],
+    )
+    .map_err(db_error)?;
+    Ok(())
+}
+
 pub fn save_image(
     db: &Connection,
     path: &Path,
@@ -540,34 +635,55 @@ pub fn save_image(
         })
         .transpose()
         .map_err(|error| error.to_string())?;
-    let tags = serde_json::to_string(tags).map_err(|error| error.to_string())?;
     let capture = serde_json::to_string(&image.capture).map_err(|error| error.to_string())?;
-    let directory = path.parent().ok_or("无法读取图片所在目录。")?;
-    db.execute(
-        "INSERT INTO gallery_images (
-            path, directory, filename, bytes, width, height, rgb_histogram, tags, file_stamp,
-            upload_id, capture_metadata
-        ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
-        ON CONFLICT(path) DO UPDATE SET
-            bytes = excluded.bytes, width = excluded.width, height = excluded.height,
-            rgb_histogram = excluded.rgb_histogram, file_stamp = excluded.file_stamp,
-            capture_metadata = excluded.capture_metadata",
-        params![
-            path_text(path)?,
-            path_text(directory)?,
+    write_media(
+        db,
+        MediaRow {
+            path,
             filename,
-            sql_bytes(file.len())?,
-            image.width,
-            image.height,
+            file,
+            kind: MediaKind::Image,
+            width: image.width,
+            height: image.height,
             histogram,
             tags,
-            file_stamp(file),
             upload_id,
-            capture
-        ],
+            capture: Some(capture),
+            duration_seconds: None,
+        },
     )
-    .map_err(db_error)?;
-    Ok(())
+}
+
+pub fn save_video(
+    db: &Connection,
+    path: &Path,
+    filename: &str,
+    file: &fs::Metadata,
+    video: VideoMetadata,
+    capture: Option<CaptureMetadata>,
+    tags: &[PhotoTag],
+    upload_id: Option<i64>,
+) -> Result<(), String> {
+    // Clips keep SQL NULL when the container has no capture data, so a later read can retry.
+    let capture = capture
+        .map(|capture| serde_json::to_string(&Some(capture)).map_err(|error| error.to_string()))
+        .transpose()?;
+    write_media(
+        db,
+        MediaRow {
+            path,
+            filename,
+            file,
+            kind: MediaKind::Video,
+            width: video.width,
+            height: video.height,
+            histogram: None,
+            tags,
+            upload_id,
+            capture,
+            duration_seconds: Some(video.duration_seconds),
+        },
+    )
 }
 
 pub fn indexed_files(
@@ -597,7 +713,8 @@ pub fn list_images(
         .prepare(
             "SELECT images.path, images.filename, images.bytes, images.width, images.height,
                 images.resolution, images.upload_id IS NOT NULL, images.tags,
-                images.capture_metadata, uploads.uploaded_at
+                images.capture_metadata, uploads.uploaded_at, images.kind,
+                images.duration_seconds
              FROM gallery_images AS images
              LEFT JOIN upload_records AS uploads ON uploads.id = images.upload_id
              WHERE images.directory = ?1 AND (NOT ?2 OR images.upload_id IS NOT NULL)
@@ -608,6 +725,7 @@ pub fn list_images(
         .query_map(params![path_text(directory)?, uploaded_only], |row| {
             let tags: String = row.get(7)?;
             let capture: Option<String> = row.get(8)?;
+            let kind: String = row.get(10)?;
             Ok(GalleryImageFile {
                 path: PathBuf::from(row.get::<_, String>(0)?),
                 directory: directory.to_path_buf(),
@@ -616,6 +734,8 @@ pub fn list_images(
                 width: row.get(3)?,
                 height: row.get(4)?,
                 resolution: row.get(5)?,
+                kind: MediaKind::from_str(&kind),
+                duration_seconds: row.get(11)?,
                 uploaded: row.get(6)?,
                 tags: serde_json::from_str(&tags).unwrap_or_default(),
                 captured_at: capture

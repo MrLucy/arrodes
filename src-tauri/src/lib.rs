@@ -2,23 +2,31 @@ mod app_config;
 mod database;
 mod deepseek_asr;
 mod gallery_storage;
+mod global_search;
 mod image_metadata;
 mod lan_discovery;
 mod model_config;
 mod notch_panel;
 mod notes;
+mod permissions;
 mod podcast;
 mod qwen_asr;
 mod recording_audio;
+mod recording_shortcut;
 mod recordings;
+mod video_metadata;
 mod whiteboards;
 mod workspace_history;
 
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "macos")]
+    let builder = builder.manage(permissions::PermissionGuide::default());
+
+    builder
         .plugin(tauri_plugin_dialog::init())
         .manage(app_config::StorageLock::default())
         .manage(gallery_storage::GalleryAnalysisLock::default())
@@ -47,10 +55,20 @@ pub fn run() {
             recordings::schedule(app.handle(), true, true);
             podcast::schedule(app.handle(), true);
             #[cfg(target_os = "macos")]
-            notch_panel::initialize(app.handle())?;
-            if let Err(error) = lan_discovery::settings::initialize(app.handle()) {
-                eprintln!("{error}");
+            if let Err(error) = notch_panel::initialize(app.handle()) {
+                eprintln!("无法初始化刘海面板。{error}");
             }
+            #[cfg(any(target_os = "macos", target_os = "windows"))]
+            if let Err(error) = recording_shortcut::initialize(app.handle()) {
+                eprintln!("无法初始化录音快捷键。{error}");
+            }
+            let handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                if let Err(error) = lan_discovery::settings::initialize(&handle).await {
+                    eprintln!("{error}");
+                }
+                let _ = handle.emit_to("main", "lan-discovery:initialized", ());
+            });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -63,6 +81,8 @@ pub fn run() {
             gallery_storage::reset_gallery_directory,
             gallery_storage::open_gallery_directory,
             gallery_storage::list_gallery_images,
+            global_search::prepare_gallery_search,
+            global_search::search_workspace,
             gallery_storage::create_gallery_folder,
             gallery_storage::move_gallery_image,
             gallery_storage::delete_gallery_images,
@@ -78,6 +98,7 @@ pub fn run() {
             gallery_storage::get_gallery_photo_tags,
             gallery_storage::set_gallery_photo_tags,
             gallery_storage::get_gallery_photo_histogram,
+            gallery_storage::get_gallery_video_poster,
             gallery_storage::get_gallery_photo_capture_metadata,
             lan_discovery::get_lan_discovery,
             #[cfg(debug_assertions)]
@@ -110,6 +131,7 @@ pub fn run() {
             notes::list_notes,
             notes::list_note_folders,
             notes::create_note_folder,
+            notes::rename_note_folder,
             notes::delete_note_folder,
             notes::move_note_to_folder,
             notes::get_note,
@@ -123,7 +145,13 @@ pub fn run() {
             whiteboards::save_whiteboard,
             podcast::get_note_podcast,
             podcast::start_note_podcast,
+            permissions::get_app_permissions,
+            permissions::take_permission_guide,
+            permissions::request_app_permission,
+            permissions::open_app_permission_settings,
             notch_panel::set_notch_panel_visible,
+            #[cfg(target_os = "macos")]
+            notch_panel::start_palette_recording,
             notch_panel::set_notch_podcast_playing,
             notch_panel::get_notch_panel_state,
             notch_panel::notch_panel_content_ready,
@@ -131,6 +159,9 @@ pub fn run() {
             notch_panel::pick_notch_upload,
             qwen_asr::get_qwen_asr_config,
             qwen_asr::update_qwen_asr_config,
+            recording_shortcut::get_recording_shortcut,
+            recording_shortcut::allow_recording_shortcut_input_monitoring,
+            recording_shortcut::set_recording_shortcut,
             recordings::save_recording,
             recordings::get_recording_library,
             recordings::create_recording_group,

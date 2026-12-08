@@ -26,11 +26,12 @@ mod macos {
     };
     use tauri_plugin_dialog::DialogExt;
 
-    use crate::{gallery_storage, image_metadata};
+    use crate::{gallery_storage, image_metadata, video_metadata};
 
     pub(super) const WINDOW: &str = "notch-panel";
     const UPLOAD: u8 = 1;
     const VOICE: u8 = 2;
+    const VOICE_SIZE: (f64, f64) = (416.0, 86.0);
     const PODCAST: u8 = 3;
     const LAN_RECEIVE: u8 = 4;
     // Yozai Medium v0.868, subset and renamed under fonts/OFL.txt.
@@ -68,8 +69,11 @@ mod macos {
             panel_changed: extern "C" fn(u8),
             drag_changed: extern "C" fn(bool, f64, f64),
             file_dropped: extern "C" fn(*const u8, usize, f64, f64),
+            recording_requested: extern "C" fn(bool),
         );
         fn arrodes_set_notch_panel(kind: u8, width: f64, height: f64) -> bool;
+        fn arrodes_toggle_notch_recording(width: f64, height: f64);
+        fn arrodes_start_notch_recording(width: f64, height: f64) -> bool;
         fn arrodes_set_notch_podcast_playing(playing: bool);
         fn arrodes_set_lan_receive_available(available: bool);
         fn arrodes_notch_panel_content_ready(kind: u8);
@@ -107,6 +111,7 @@ mod macos {
                 panel_changed,
                 drag_changed,
                 file_dropped,
+                recording_requested,
             );
         }
         if let Some(main) = app.get_webview_window("main") {
@@ -135,7 +140,7 @@ mod macos {
             return Err("播客刘海面板由播放状态控制。".into());
         }
         let (default_width, default_height) = match kind {
-            VOICE => (416.0, 86.0),
+            VOICE => VOICE_SIZE,
             LAN_RECEIVE => (348.0, 154.0),
             _ => (550.0, 224.0),
         };
@@ -168,6 +173,38 @@ mod macos {
             "podcast" => Ok(PODCAST),
             "lan-receive" => Ok(LAN_RECEIVE),
             _ => Err("未知的刘海面板。".into()),
+        }
+    }
+
+    pub extern "C" fn toggle_recording() {
+        if let Some(app) = APP.get() {
+            let _ = app.run_on_main_thread(|| unsafe {
+                arrodes_toggle_notch_recording(VOICE_SIZE.0, VOICE_SIZE.1)
+            });
+        }
+    }
+
+    pub async fn start_recording(window: WebviewWindow) -> Result<(), String> {
+        if window.label() != "main" {
+            return Err("请在主窗口执行录音命令。".into());
+        }
+        let (sender, mut receiver) = tauri::async_runtime::channel(1);
+        window
+            .app_handle()
+            .run_on_main_thread(move || {
+                let started = unsafe { arrodes_start_notch_recording(VOICE_SIZE.0, VOICE_SIZE.1) };
+                let _ = sender.try_send(started);
+            })
+            .map_err(|error| error.to_string())?;
+        match receiver.recv().await {
+            Some(true) => Ok(()),
+            _ => Err("无法打开录音面板。".into()),
+        }
+    }
+
+    extern "C" fn recording_requested(start_only: bool) {
+        if let Some(app) = APP.get() {
+            let _ = app.emit_to(WINDOW, "notch-panel:recording-requested", start_only);
         }
     }
 
@@ -286,10 +323,19 @@ mod macos {
 
     fn upload_file(app: &AppHandle, path: &Path, point: Point, analyze: bool) -> DropResult {
         let uploaded = gallery_storage::record_uploaded_file(app, path)?;
-        let thumbnail = uploaded.image_path.as_deref().and_then(image_thumbnail);
-        if uploaded.image_path.is_some() {
+        let media_path = uploaded.media_path.as_deref();
+        let is_image = uploaded.kind == Some(crate::database::MediaKind::Image);
+        let thumbnail = media_path.and_then(|media| {
+            if is_image {
+                image_thumbnail(media)
+            } else {
+                video_metadata::thumbnail(media, 96)
+            }
+        });
+        if media_path.is_some() {
             let _ = app.emit_to("main", "gallery:images-changed", ());
-            if analyze {
+            // Vision analysis only understands still images.
+            if analyze && is_image {
                 gallery_storage::start_uploaded_image_analysis(
                     app,
                     uploaded.id,
@@ -312,9 +358,15 @@ mod macos {
 }
 
 #[cfg(target_os = "macos")]
-pub use macos::initialize;
-#[cfg(target_os = "macos")]
 pub(crate) use macos::set_lan_receive_available;
+#[cfg(target_os = "macos")]
+pub use macos::{initialize, toggle_recording};
+
+#[cfg(target_os = "macos")]
+#[tauri::command]
+pub async fn start_palette_recording(window: tauri::WebviewWindow) -> Result<(), String> {
+    macos::start_recording(window).await
+}
 
 #[tauri::command]
 pub async fn set_notch_panel_visible(

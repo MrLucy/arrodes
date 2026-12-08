@@ -401,6 +401,8 @@ fn gallery_results(mut files: Vec<database::GalleryImageFile>, input: SearchInpu
                 "title": image.filename,
                 "width": image.width,
                 "height": image.height,
+                "kind": image.kind.as_str(),
+                "durationSeconds": image.duration_seconds,
                 "capturedAt": image.captured_at,
                 "importedAt": image.imported_at,
                 "tags": image.tags.into_iter().map(|tag| tag.name).collect::<Vec<_>>(),
@@ -538,6 +540,8 @@ mod tests {
                             width: 1200,
                             height: 800,
                             resolution: "1200 × 800".into(),
+                            kind: database::MediaKind::Image,
+                            duration_seconds: None,
                             uploaded: true,
                             tags: vec![database::PhotoTag {
                                 name: "展览".into(),

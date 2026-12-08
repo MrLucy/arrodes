@@ -94,23 +94,32 @@ fn settings_app(window: &WebviewWindow) -> Result<&AppHandle, String> {
     if window.label() == "main" {
         Ok(window.app_handle())
     } else {
-        Err("请在主窗口管理局域网设置。".into())
+        Err("请在主窗口管理设备互传设置。".into())
     }
 }
 
-pub(crate) fn initialize(app: &AppHandle) -> Result<(), String> {
-    with_settings(app, |mut config, lan, defaults| {
+pub(crate) async fn initialize(app: &AppHandle) -> Result<(), String> {
+    let enabled = with_settings(app, |mut config, lan, defaults| {
         if config.get::<LanConfig>(CONFIG_KEY)?.is_none() {
             config.set(CONFIG_KEY, &lan)?;
         }
         if lan.directory.is_none()
             && let Err(error) = fs::create_dir_all(&defaults.directory)
         {
-            eprintln!("无法创建默认局域网传输目录：{error}");
+            eprintln!("无法创建默认接收目录：{error}");
         }
-        if lan.enabled {
-            let state = app.state::<LanDiscovery>();
-            let mut active = state.active.lock().map_err(|_| STATE_ERROR.to_owned())?;
+        Ok(lan.enabled)
+    })?;
+    if !enabled {
+        return Ok(());
+    }
+    #[cfg(target_os = "macos")]
+    crate::permissions::ensure_local_network_access().await?;
+
+    with_settings(app, |_, lan, defaults| {
+        let state = app.state::<LanDiscovery>();
+        let mut active = state.active.lock().map_err(|_| STATE_ERROR.to_owned())?;
+        if lan.enabled && active.is_none() {
             *active = Some(ActiveDiscovery::start(app, lan.name(&defaults).to_owned())?);
         }
         Ok(())
@@ -140,17 +149,21 @@ pub(crate) async fn update_lan_discovery(
     update: DiscoveryUpdate,
 ) -> Result<LanSettings, String> {
     let app = settings_app(&window)?;
+    let start_requested = matches!(update, DiscoveryUpdate::SetEnabled { enabled: true });
+    #[cfg(target_os = "macos")]
+    if start_requested {
+        crate::permissions::ensure_local_network_access().await?;
+    }
     with_settings(app, |mut config, mut lan, defaults| {
         let state = app.state::<LanDiscovery>();
         let mut active = state.active.lock().map_err(|_| STATE_ERROR.to_owned())?;
-        let start_requested = matches!(update, DiscoveryUpdate::SetEnabled { enabled: true });
         match update {
             DiscoveryUpdate::SetEnabled { enabled } => lan.enabled = enabled,
             DiscoveryUpdate::SetName { name } => {
                 let name = name.trim();
                 if name.chars().count() > MAX_NAME_CHARS || name.chars().any(char::is_control) {
                     return Err(format!(
-                        "局域网名称最多 {MAX_NAME_CHARS} 个字符，请使用单行文本。"
+                        "设备名称最多 {MAX_NAME_CHARS} 个字符，请使用单行文本。"
                     ));
                 }
                 lan.name = (!name.is_empty() && name != defaults.name).then(|| name.to_owned());
@@ -196,7 +209,7 @@ pub(crate) async fn choose_lan_directory(
     #[cfg(any(target_os = "android", target_os = "ios"))]
     {
         let _ = app;
-        Err("请使用桌面应用更改局域网传输目录。".into())
+        Err("请使用桌面应用更改接收目录。".into())
     }
 
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
@@ -207,7 +220,7 @@ pub(crate) async fn choose_lan_directory(
         let mut dialog = app
             .dialog()
             .file()
-            .set_title("选择局域网传输目录")
+            .set_title("选择接收文件夹")
             .set_parent(&window);
         if current.is_dir() {
             dialog = dialog.set_directory(current);
@@ -229,16 +242,16 @@ fn save_directory(app: &AppHandle, selection: Option<PathBuf>) -> Result<LanSett
     with_settings(app, |mut config, mut lan, defaults| {
         if selection.is_none() {
             fs::create_dir_all(&defaults.directory)
-                .map_err(|error| format!("无法创建默认局域网传输目录。{error}"))?;
+                .map_err(|error| format!("无法创建默认接收目录。{error}"))?;
         }
         let directory = dunce::canonicalize(selection.as_ref().unwrap_or(&defaults.directory))
-            .map_err(|error| format!("无法访问局域网传输目录。{error}"))?;
+            .map_err(|error| format!("无法访问接收目录。{error}"))?;
         if !directory.is_dir() {
-            return Err("请选择一个文件夹作为局域网传输目录。".into());
+            return Err("请选择一个文件夹作为接收目录。".into());
         }
         NamedTempFile::new_in(&directory)
             .and_then(NamedTempFile::close)
-            .map_err(|error| format!("无法写入所选局域网传输目录。{error}"))?;
+            .map_err(|error| format!("无法写入所选接收目录。{error}"))?;
         lan.directory = selection.and_then(|_| {
             let is_default =
                 dunce::canonicalize(&defaults.directory).is_ok_and(|path| path == directory);

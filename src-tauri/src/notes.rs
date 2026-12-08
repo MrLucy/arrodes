@@ -102,6 +102,19 @@ pub async fn create_note_folder(
 }
 
 #[tauri::command]
+pub async fn rename_note_folder(
+    window: WebviewWindow,
+    id: i64,
+    name: String,
+) -> Result<NoteFolder, String> {
+    require_main(&window)?;
+    let directory = app_data_dir(window.app_handle())?;
+    spawn_blocking(move || update_folder_name(&database::open(&directory)?, id, &name))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
 pub async fn delete_note_folder(window: WebviewWindow, id: i64) -> Result<(), String> {
     require_main(&window)?;
     let directory = app_data_dir(window.app_handle())?;
@@ -177,6 +190,45 @@ fn insert_folder(
     }
     Ok(NoteFolder {
         id: db.last_insert_rowid(),
+        parent_id,
+        name: name.to_owned(),
+    })
+}
+
+fn update_folder_name(db: &Connection, id: i64, name: &str) -> Result<NoteFolder, String> {
+    let name = name.trim();
+    if name.is_empty() || name.chars().any(char::is_control) {
+        return Err("请输入有效的文件夹名称。".into());
+    }
+    let parent_id: Option<i64> = db
+        .query_row(
+            "SELECT parent_id FROM note_folders WHERE id = ?1",
+            [id],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(database::db_error)?
+        .ok_or_else(|| "找不到目标文件夹。".to_string())?;
+    let taken: bool = db
+        .query_row(
+            "SELECT EXISTS (
+                 SELECT 1 FROM note_folders
+                 WHERE parent_id IS ?1 AND name = ?2 AND id <> ?3
+             )",
+            params![parent_id, name, id],
+            |row| row.get(0),
+        )
+        .map_err(database::db_error)?;
+    if taken {
+        return Err("已存在同名文件夹。".into());
+    }
+    db.execute(
+        "UPDATE note_folders SET name = ?1 WHERE id = ?2",
+        params![name, id],
+    )
+    .map_err(database::db_error)?;
+    Ok(NoteFolder {
+        id,
         parent_id,
         name: name.to_owned(),
     })

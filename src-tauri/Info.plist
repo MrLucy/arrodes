@@ -3,12 +3,12 @@
 <plist version="1.0">
 <dict>
     <key>NSLocalNetworkUsageDescription</key>
-    <string>开启局域网搜索后，Arrodes 可以发现同一局域网内的设备，并在确认后传输文件。</string>
+    <string>开启设备互传后，Arrodes 会发现同一局域网内的其他设备，并在你确认后传输文件。</string>
     <key>NSBonjourServices</key>
     <array>
         <string>_arrodes._tcp</string>
     </array>
     <key>NSMicrophoneUsageDescription</key>
-    <string>Arrodes 在你点击开始录音后使用麦克风录制声音并显示声波。</string>
+    <string>Arrodes 使用麦克风录制音频，并在笔记中提供语音听写。</string>
 </dict>
 </plist>

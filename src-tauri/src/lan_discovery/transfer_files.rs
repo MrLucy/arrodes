@@ -318,7 +318,7 @@ pub(super) fn receive(
 
 pub(super) fn check_running(stop: &AtomicBool) -> io::Result<()> {
     if stop.load(Ordering::Acquire) {
-        return Err(io::Error::other("局域网传输已中断。"));
+        return Err(io::Error::other("传输已中断。"));
     }
     Ok(())
 }

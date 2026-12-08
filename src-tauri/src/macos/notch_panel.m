@@ -61,6 +61,7 @@ static NSScreen *PreferredScreen(void) {
 typedef void (*PanelChanged)(uint8_t kind);
 typedef void (*DragChanged)(bool active, double x, double y);
 typedef void (*FileDropped)(const uint8_t *paths, size_t length, double x, double y);
+typedef void (*RecordingRequested)(bool);
 
 static const uint8_t UploadPanel = 1;
 static const uint8_t VoicePanel = 2;
@@ -93,12 +94,15 @@ static NSFont *LoadDropCueFont(const uint8_t *bytes, size_t length) {
                     dropCueFont:(NSFont *)dropCueFont
                    panelChanged:(PanelChanged)panelChanged
                     dragChanged:(DragChanged)dragChanged
-                    fileDropped:(FileDropped)fileDropped;
+                    fileDropped:(FileDropped)fileDropped
+             recordingRequested:(RecordingRequested)recordingRequested;
 - (BOOL)setExpanded:(BOOL)expanded kind:(uint8_t)kind size:(CGSize)size;
 - (BOOL)showIdlePanel;
 - (void)setPodcastPlaying:(BOOL)playing;
 - (void)setLanReceiveAvailable:(BOOL)available;
 - (void)markContentReady:(uint8_t)kind;
+- (void)toggleRecordingWithSize:(CGSize)size;
+- (BOOL)requestRecordingWithSize:(CGSize)size startOnly:(BOOL)startOnly;
 @end
 
 @implementation ArrodesNotchPanel {
@@ -116,6 +120,7 @@ static NSFont *LoadDropCueFont(const uint8_t *bytes, size_t length) {
     PanelChanged _panelChanged;
     DragChanged _dragChanged;
     FileDropped _fileDropped;
+    RecordingRequested _recordingRequested;
     NSTimer *_idleTimer;
     id _activityMonitor;
     id _mouseDownMonitor;
@@ -132,6 +137,9 @@ static NSFont *LoadDropCueFont(const uint8_t *bytes, size_t length) {
     BOOL _openedForDrag;
     BOOL _dropCueAccepting;
     BOOL _focusOnShow;
+    BOOL _recordingTogglePending;
+    BOOL _recordingStartOnly;
+    NSTimeInterval _lastRecordingRequest;
     BOOL _podcastPlaying;
     BOOL _lanReceiveAvailable;
     BOOL _lanReceiveSuppressed;
@@ -146,13 +154,15 @@ static NSFont *LoadDropCueFont(const uint8_t *bytes, size_t length) {
                     dropCueFont:(NSFont *)dropCueFont
                    panelChanged:(PanelChanged)panelChanged
                     dragChanged:(DragChanged)dragChanged
-                    fileDropped:(FileDropped)fileDropped {
+                    fileDropped:(FileDropped)fileDropped
+             recordingRequested:(RecordingRequested)recordingRequested {
     self = [super init];
     if (self) {
         _content = content;
         _panelChanged = panelChanged;
         _dragChanged = dragChanged;
         _fileDropped = fileDropped;
+        _recordingRequested = recordingRequested;
 
         _window = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, 1, 1)
                                             styleMask:NSWindowStyleMaskBorderless |
@@ -275,6 +285,10 @@ static NSFont *LoadDropCueFont(const uint8_t *bytes, size_t length) {
     if (_focusOnShow && NSApp.isActive && !_draggingFile) [_content makeKeyWindow];
     _focusOnShow = NO;
     [self resetIdleClose];
+    if (_recordingTogglePending && _kind == VoicePanel && !_waitingForContent) {
+        _recordingTogglePending = NO;
+        _recordingRequested(_recordingStartOnly);
+    }
 }
 
 - (void)configureDropCueWithFont:(NSFont *)font {
@@ -609,6 +623,7 @@ static NSFont *LoadDropCueFont(const uint8_t *bytes, size_t length) {
     _content.ignoresMouseEvents = passive;
     _expanded = expanded;
     _kind = expanded ? kind : 0;
+    if (_kind != VoicePanel) _recordingTogglePending = NO;
     NSUInteger transition = ++_transition;
     CAShapeLayer *presentation = (CAShapeLayer *)_outline.presentationLayer;
     id currentPath = opening ? nil : (__bridge id)(presentation.path ?: _outline.path);
@@ -719,22 +734,52 @@ static NSFont *LoadDropCueFont(const uint8_t *bytes, size_t length) {
     if (updated && _focusOnShow && _content.isVisible) [self showExpandedContent];
     return updated;
 }
+
+- (void)toggleRecordingWithSize:(CGSize)size {
+    // A raw key event and the system hotkey can both report the same press.
+    NSTimeInterval now = NSProcessInfo.processInfo.systemUptime;
+    if (now - _lastRecordingRequest < 0.15) return;
+    _lastRecordingRequest = now;
+    if (_recordingTogglePending && _kind == VoicePanel) {
+        [self setRequestedKind:0 size:CGSizeZero];
+        return;
+    }
+    [self requestRecordingWithSize:size startOnly:NO];
+}
+
+- (BOOL)requestRecordingWithSize:(CGSize)size startOnly:(BOOL)startOnly {
+    _recordingTogglePending = YES;
+    _recordingStartOnly = startOnly;
+    BOOL updated = [self setRequestedKind:VoicePanel size:size];
+    if (!updated) _recordingTogglePending = NO;
+    return updated;
+}
 @end
 
 static ArrodesNotchPanel *Panel;
 
 void arrodes_initialize_notch_panel(void *content, const uint8_t *fontBytes, size_t fontLength,
                                    PanelChanged panelChanged,
-                                   DragChanged dragChanged, FileDropped fileDropped) {
+                                   DragChanged dragChanged, FileDropped fileDropped,
+                                   RecordingRequested recordingRequested) {
     Panel = [[ArrodesNotchPanel alloc] initWithContent:(__bridge NSWindow *)content
                                          dropCueFont:LoadDropCueFont(fontBytes, fontLength)
                                         panelChanged:panelChanged
                                          dragChanged:dragChanged
-                                         fileDropped:fileDropped];
+                                         fileDropped:fileDropped
+                                  recordingRequested:recordingRequested];
 }
 
 bool arrodes_set_notch_panel(uint8_t kind, double width, double height) {
     return [Panel setRequestedKind:kind size:CGSizeMake(width, height)];
+}
+
+void arrodes_toggle_notch_recording(double width, double height) {
+    [Panel toggleRecordingWithSize:CGSizeMake(width, height)];
+}
+
+bool arrodes_start_notch_recording(double width, double height) {
+    return [Panel requestRecordingWithSize:CGSizeMake(width, height) startOnly:YES];
 }
 
 void arrodes_set_notch_podcast_playing(bool playing) {

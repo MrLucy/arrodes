@@ -23,7 +23,7 @@ use transfer::{Peer, TransferInbox, TransferServer};
 const SERVICE_TYPE: &str = "_arrodes._tcp.local.";
 const RECORD_TTL_SECONDS: u32 = 30;
 const MAX_NAME_CHARS: usize = 60;
-const STATE_ERROR: &str = "无法读取局域网搜索状态。";
+const STATE_ERROR: &str = "无法读取设备发现状态。";
 
 #[derive(Clone, Serialize)]
 pub(crate) struct Device {
@@ -79,7 +79,7 @@ impl LanDiscovery {
             ));
         }
         let active = self.active.lock().map_err(|_| STATE_ERROR.to_owned())?;
-        let discovery = active.as_ref().ok_or("请先开启局域网搜索。")?;
+        let discovery = active.as_ref().ok_or("请先开启设备发现。")?;
         let devices = discovery
             .devices
             .lock()
@@ -133,8 +133,8 @@ struct ActiveDiscovery {
 impl ActiveDiscovery {
     fn start(app: &AppHandle, name: String) -> Result<Self, String> {
         Self::bind(app, name).map_err(|error| {
-            eprintln!("无法启动局域网搜索：{error}");
-            "无法启动局域网搜索，请检查网络连接和局域网权限后重试。".to_owned()
+            eprintln!("无法启动设备发现：{error}");
+            "无法启动设备发现，请检查网络连接和局域网权限后重试。".to_owned()
         })
     }
 
