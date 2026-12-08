@@ -2,10 +2,25 @@ import { loadFromBlob, serializeAsJSON } from "@excalidraw/excalidraw";
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Plus, Presentation } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { useBeforeUnload, useBlocker } from "react-router";
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
+import {
+  useBeforeUnload,
+  useBlocker,
+  useLocation,
+  useSearchParams,
+} from "react-router";
 
 import { Button } from "@/components/ui/button";
+import {
+  useRememberWorkspaceJump,
+  workspaceRoute,
+} from "@/lib/workspace-navigation";
 
 import { WhiteboardControls, WhiteboardMenuList } from "./controls";
 import { WhiteboardEditor } from "./editor";
@@ -32,6 +47,9 @@ async function loadEditor(board: Whiteboard) {
 
 export function WhiteboardPage() {
   const desktop = isTauri();
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const linkedBoardId = searchParams.get("id");
   const [boards, setBoards] = useState<WhiteboardSummary[]>([]);
   const [editor, setEditor] = useState<Awaited<
     ReturnType<typeof loadEditor>
@@ -61,6 +79,13 @@ export function WhiteboardPage() {
     title,
   } = useWhiteboardSave(remember);
   const blocker = useBlocker(hasPending);
+  const followedLocation = useRef<string>(undefined);
+  useRememberWorkspaceJump(
+    "whiteboard",
+    editor ? workspaceRoute("/whiteboard", { id: editor.id }) : undefined,
+    boards.find((board) => board.id === editor?.id)?.title,
+  );
+  const initialBoardId = useEffectEvent(() => linkedBoardId);
 
   useEffect(() => {
     if (!desktop) return;
@@ -71,7 +96,7 @@ export function WhiteboardPage() {
         if (!active) return;
         setBoards(items);
         if (items.length === 0) return;
-        const board = await getWhiteboard(items[0].id);
+        const board = await getWhiteboard(initialBoardId() ?? items[0].id);
         const loadedEditor = await loadEditor(board);
         if (!active) return;
         begin(board);
@@ -149,6 +174,26 @@ export function WhiteboardPage() {
       setChangingBoard(false);
     }
   }
+
+  const followLink = useEffectEvent((id: string) => {
+    if (id !== editor?.id) void switchBoard(() => getWhiteboard(id));
+  });
+
+  useEffect(() => {
+    if (
+      !desktop ||
+      loading ||
+      changingBoard ||
+      !linkedBoardId ||
+      followedLocation.current === location.key
+    )
+      return;
+    const task = window.setTimeout(() => {
+      followedLocation.current = location.key;
+      followLink(linkedBoardId);
+    }, 0);
+    return () => window.clearTimeout(task);
+  }, [changingBoard, desktop, linkedBoardId, loading, location.key]);
 
   function create() {
     void switchBoard(async () => {

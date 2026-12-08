@@ -1,6 +1,12 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { Captions, LoaderCircle, Pause, Play, Trash2 } from "lucide-react";
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
 import { Link } from "react-router";
 
 import { Button } from "@/components/ui/button";
@@ -12,6 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { matchingTerm } from "@/lib/workspace-navigation";
 
 import {
   formatDuration,
@@ -37,6 +44,8 @@ export function RecordingDetail({
   onRename,
   onStartRename,
   recording,
+  searchTerm,
+  searchRequest,
   renaming,
   speakerTranscriptionConfigured,
   ungroupedName,
@@ -48,12 +57,15 @@ export function RecordingDetail({
   onRename: (name: string) => Promise<void>;
   onStartRename: () => void;
   recording: Recording;
+  searchTerm: string | null;
+  searchRequest: string;
   renaming: boolean;
   speakerTranscriptionConfigured: boolean;
   ungroupedName: string;
 }) {
   const audio = useRef<HTMLAudioElement>(null);
   const transcript = useRef<HTMLOListElement>(null);
+  const transcriptSection = useRef<HTMLElement>(null);
   const activeLine = useRef<HTMLButtonElement>(null);
   const [ready, setReady] = useState(false);
   const [playing, setPlaying] = useState(false);
@@ -82,6 +94,10 @@ export function RecordingDetail({
       activePosition >= segment.startMs && activePosition < segment.endMs,
   );
   const progress = (position / Math.max(1, recording.durationMs)) * 100;
+  const searchPosition = searchTerm
+    ? segments.find((segment) => matchingTerm(segment.text, searchTerm))
+        ?.startMs
+    : undefined;
 
   useEffect(() => {
     const list = transcript.current;
@@ -122,6 +138,20 @@ export function RecordingDetail({
     media.currentTime = time;
     setPosition(milliseconds);
   }
+
+  const revealSearchMatch = useEffectEvent(() => {
+    transcriptSection.current?.scrollIntoView({ block: "nearest" });
+    if (searchPosition !== undefined) {
+      setPosition(searchPosition);
+      if (ready) seek(searchPosition);
+    }
+  });
+
+  useEffect(() => {
+    if (!searchTerm) return;
+    const frame = requestAnimationFrame(() => revealSearchMatch());
+    return () => cancelAnimationFrame(frame);
+  }, [ready, searchPosition, searchRequest, searchTerm]);
 
   async function requestTranscription(
     command: "retry_recording_transcription" | "transcribe_recording_speakers",
@@ -339,6 +369,7 @@ export function RecordingDetail({
       <section
         className="recording-transcript"
         aria-labelledby="transcript-heading"
+        ref={transcriptSection}
       >
         <header className="recording-transcript-header">
           <h3 id="transcript-heading">

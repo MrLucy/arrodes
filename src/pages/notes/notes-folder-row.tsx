@@ -5,15 +5,18 @@ import {
   ChevronRight,
   Folder,
   FolderOpen,
+  FolderPen,
   FolderPlus,
   Plus,
   Trash2,
 } from "lucide-react";
 import {
   type ComponentProps,
+  type KeyboardEvent,
   type ReactNode,
   type SubmitEvent,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -37,6 +40,10 @@ type DirectoryMenuProps = DirectoryActions & {
     onDelete: () => void;
     focusAfterDelete: () => HTMLElement | null;
   };
+  renameAction?: {
+    disabled: boolean;
+    onRename: () => void;
+  };
   triggerProps: ComponentProps<typeof ContextMenu.Trigger> & {
     "data-drop-active"?: string;
   };
@@ -51,12 +58,15 @@ export function NoteDirectoryMenu({
   onCreateNote,
   onCreateFolder,
   deleteAction,
+  renameAction,
   triggerProps,
   focusTarget,
   children,
 }: DirectoryMenuProps) {
   const trigger = useRef<HTMLDivElement>(null);
-  const menuAction = useRef<"create-folder" | "delete-folder" | null>(null);
+  const menuAction = useRef<
+    "create-folder" | "delete-folder" | "rename-folder" | null
+  >(null);
   const returnFocus = () => focusTarget?.() ?? trigger.current;
 
   return (
@@ -99,6 +109,7 @@ export function NoteDirectoryMenu({
             className="min-w-36 rounded-md border border-border-strong bg-popover p-1 text-xs text-popover-foreground outline-none"
             finalFocus={() => {
               if (menuAction.current === "create-folder") return false;
+              if (menuAction.current === "rename-folder") return false;
               if (menuAction.current === "delete-folder")
                 return deleteAction?.focusAfterDelete() ?? returnFocus();
               return returnFocus();
@@ -123,6 +134,19 @@ export function NoteDirectoryMenu({
               <FolderPlus aria-hidden="true" />
               新建文件夹
             </ContextMenu.Item>
+            {renameAction && (
+              <ContextMenu.Item
+                className={menuItem}
+                disabled={disabled || renameAction.disabled}
+                onClick={() => {
+                  menuAction.current = "rename-folder";
+                  renameAction.onRename();
+                }}
+              >
+                <FolderPen aria-hidden="true" />
+                重命名
+              </ContextMenu.Item>
+            )}
             {deleteAction && (
               <ContextMenu.Item
                 className={`${menuItem} text-destructive`}
@@ -151,6 +175,7 @@ type NoteFolderRowProps = DirectoryActions & {
     "onDragOver" | "onDragLeave" | "onDrop" | "data-drop-active"
   >;
   onToggle: () => void;
+  onRename: (name: string) => Promise<void>;
 };
 
 export function NoteFolderRow({
@@ -161,12 +186,65 @@ export function NoteFolderRow({
   deleteAction,
   dropTarget,
   onToggle,
+  onRename,
   onCreateNote,
   onCreateFolder,
 }: NoteFolderRowProps) {
   const trigger = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef(false);
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
   const Chevron = open ? ChevronDown : ChevronRight;
   const FolderIcon = open ? FolderOpen : Folder;
+
+  useLayoutEffect(() => {
+    if (editing || !restoreFocus.current) return;
+    restoreFocus.current = false;
+    trigger.current?.focus({ preventScroll: true });
+  }, [editing]);
+
+  function startRename() {
+    if (disabled || creatingNote) return;
+    setEditing(true);
+  }
+
+  function stopEditing(returnFocus: boolean) {
+    restoreFocus.current = returnFocus;
+    setEditing(false);
+  }
+
+  async function commitName(input: HTMLInputElement, viaBlur: boolean) {
+    if (saving) return;
+    const nextName = input.value.trim();
+    if (!nextName || nextName === name) {
+      stopEditing(!viaBlur);
+      return;
+    }
+    setSaving(true);
+    try {
+      await onRename(nextName);
+      // 失焦说明用户已经去操作别处，不要抢回焦点。
+      stopEditing(!viaBlur);
+    } catch {
+      // 失败原因由笔记列表统一提示；回车时保留输入框继续改，失焦时收起。
+      if (viaBlur) stopEditing(false);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function handleEditorKey(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.nativeEvent.isComposing || event.keyCode === 229 || saving)
+      return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      stopEditing(true);
+      return;
+    }
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    void commitName(event.currentTarget, false);
+  }
 
   return (
     <NoteDirectoryMenu
@@ -177,24 +255,53 @@ export function NoteFolderRow({
       name={name}
       onCreateFolder={onCreateFolder}
       onCreateNote={onCreateNote}
+      renameAction={{
+        disabled: disabled || creatingNote,
+        onRename: startRename,
+      }}
       triggerProps={{
         className: "notes-list-row notes-list-directory",
         ...dropTarget,
       }}
     >
-      <button
-        aria-expanded={open}
-        aria-keyshortcuts="Shift+F10"
-        className="notes-list-folder-title"
-        onClick={onToggle}
-        ref={trigger}
-        title={name}
-        type="button"
-      >
-        <Chevron aria-hidden="true" className="size-3" />
-        <FolderIcon aria-hidden="true" className="size-3.5" />
-        <span className="notes-list-label">{name}</span>
-      </button>
+      {editing ? (
+        <div className="notes-list-folder-title">
+          <Chevron aria-hidden="true" className="size-3" />
+          <FolderIcon aria-hidden="true" className="size-3.5" />
+          <input
+            aria-label={`重命名「${name}」`}
+            autoComplete="off"
+            autoFocus
+            className="notes-list-folder-rename"
+            defaultValue={name}
+            maxLength={80}
+            onBlur={(event) => void commitName(event.currentTarget, true)}
+            onFocus={(event) => event.currentTarget.select()}
+            onKeyDown={handleEditorKey}
+            readOnly={saving}
+          />
+        </div>
+      ) : (
+        <button
+          aria-expanded={open}
+          aria-keyshortcuts="Shift+F10 F2"
+          className="notes-list-folder-title"
+          onClick={onToggle}
+          onDoubleClick={startRename}
+          onKeyDown={(event) => {
+            if (event.key !== "F2") return;
+            event.preventDefault();
+            startRename();
+          }}
+          ref={trigger}
+          title={`${name} · 双击重命名`}
+          type="button"
+        >
+          <Chevron aria-hidden="true" className="size-3" />
+          <FolderIcon aria-hidden="true" className="size-3.5" />
+          <span className="notes-list-label">{name}</span>
+        </button>
+      )}
       <div className="notes-list-directory-actions">
         <Button
           aria-label={`在「${name}」下新建笔记`}

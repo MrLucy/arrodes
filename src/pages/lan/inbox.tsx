@@ -17,7 +17,7 @@ type Incoming = {
 };
 
 const titles = {
-  pending: "局域网接收请求",
+  pending: "收到文件请求",
   receiving: "正在接收文件…",
   failed: "接收失败",
 };
@@ -89,7 +89,7 @@ export function LanInbox({ compact = false }: { compact?: boolean }) {
           id="lan-inbox-title"
           role="status"
         >
-          {incoming ? titles[incoming.phase] : "局域网接收"}
+          {incoming ? titles[incoming.phase] : "设备互传"}
         </h2>
         {incoming && (
           <p

@@ -4,6 +4,8 @@ import { type Editor, EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { useEffect, useRef, useState } from "react";
 
+import { matchingTerm } from "@/lib/workspace-navigation";
+
 import { noteImage } from "./note-image";
 import { NoteOutline } from "./note-outline";
 
@@ -34,6 +36,8 @@ type Props = {
   title: string;
   initialContent: string;
   imageDirectory?: string;
+  searchTerm: string | null;
+  searchRequest: string;
   onChange: (markdown: string) => void;
   onEditorChange: (editor: Editor | null) => void;
 };
@@ -47,6 +51,8 @@ export function MarkdownEditor({
   title,
   initialContent,
   imageDirectory,
+  searchTerm,
+  searchRequest,
   onChange,
   onEditorChange,
 }: Props) {
@@ -91,6 +97,34 @@ export function MarkdownEditor({
     onEditorChange(editor);
     return () => onEditorChange(null);
   }, [editor, onEditorChange]);
+
+  useEffect(() => {
+    if (!editor || !searchTerm) return;
+    const frame = requestAnimationFrame(() => {
+      let selection: { from: number; to: number } | undefined;
+      editor.state.doc.descendants((node, position) => {
+        if (selection) return false;
+        if (!node.isTextblock) return true;
+        const match = matchingTerm(
+          node.textBetween(0, node.content.size, "", "\uFFFC"),
+          searchTerm,
+        );
+        if (match) {
+          const from = position + 1 + match.index;
+          selection = { from, to: from + match[0].length };
+        }
+        return false;
+      });
+      if (selection)
+        editor
+          .chain()
+          .focus()
+          .setTextSelection(selection)
+          .scrollIntoView()
+          .run();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [editor, searchRequest, searchTerm]);
 
   useEffect(() => {
     editor?.storage.image.setTitle(title);

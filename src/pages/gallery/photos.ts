@@ -5,6 +5,8 @@ export type PhotoTag = {
   color: string;
 };
 
+export type GalleryMediaKind = "image" | "video";
+
 export type GalleryImageFile = {
   filename: string;
   path: string;
@@ -13,6 +15,8 @@ export type GalleryImageFile = {
   height: number;
   bytes: number;
   resolution: string;
+  kind: GalleryMediaKind;
+  durationSeconds: number | null;
   uploaded: boolean;
   tags: readonly PhotoTag[];
   capturedAt: string | null;
@@ -20,4 +24,11 @@ export type GalleryImageFile = {
 };
 
 export type GalleryPhoto = GalleryImageFile &
-  GalleryImage & { removedKey: string };
+  GalleryImage & {
+    isLivePhoto: boolean;
+    removedKey: string;
+    /** Cached still frame for a clip, served from the app data directory. */
+    posterSrc: string | null;
+  };
+
+export { formatMediaDuration } from "@/lib/duration";

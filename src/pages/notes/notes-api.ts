@@ -25,11 +25,22 @@ export function isNoteImagePath(path: string) {
 }
 
 export function noteImageSrc(src: string, imageDirectory?: string) {
-  const name = noteImagePath.exec(src)?.[1];
+  // Markdown 渲染器会把非 ASCII 文件名百分号编码，先还原再解析。
+  const path = decodeImagePath(src);
+  const name = noteImagePath.exec(path)?.[1];
   if (!name) return src;
-  if (!imageDirectory) return previewImages.get(src)?.url ?? src;
+  if (!imageDirectory)
+    return previewImages.get(src)?.url ?? previewImages.get(path)?.url ?? src;
   const separator = imageDirectory.startsWith("/") ? "/" : "\\";
   return convertFileSrc(`${imageDirectory}${separator}${name}`);
+}
+
+function decodeImagePath(src: string) {
+  try {
+    return decodeURIComponent(src);
+  } catch {
+    return src;
+  }
 }
 
 export async function saveNoteImage(noteId: number, title: string, file: File) {
@@ -167,6 +178,32 @@ export async function createNoteFolder(
   const folder = { id: (memoryFolders.at(-1)?.id ?? 0) + 1, name, parentId };
   memoryFolders.push(folder);
   return folder;
+}
+
+export async function renameNoteFolder(
+  id: number,
+  name: string,
+): Promise<NoteFolder> {
+  if (isTauri()) return invoke<NoteFolder>("rename_note_folder", { id, name });
+
+  name = name.trim();
+  if (!name || /\p{Cc}/u.test(name)) {
+    throw new Error("请输入有效的文件夹名称。");
+  }
+  const folder = memoryFolders.find((item) => item.id === id);
+  if (!folder) throw new Error("找不到目标文件夹。");
+  if (
+    memoryFolders.some(
+      (item) =>
+        item.id !== id &&
+        item.parentId === folder.parentId &&
+        item.name === name,
+    )
+  ) {
+    throw new Error("已存在同名文件夹。");
+  }
+  folder.name = name;
+  return { ...folder };
 }
 
 export async function deleteNoteFolder(id: number): Promise<void> {

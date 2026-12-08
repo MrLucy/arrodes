@@ -15,8 +15,20 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router";
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import {
+  Link,
+  useLocation,
+  useNavigationType,
+  useSearchParams,
+} from "react-router";
 
 import { Button } from "@/components/ui/button";
 import { ImageGallery } from "@/components/ui/image-gallery";
@@ -25,6 +37,10 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import {
+  useRememberWorkspaceJump,
+  workspaceRoute,
+} from "@/lib/workspace-navigation";
 
 import { GalleryAIButton } from "./gallery-ai-button";
 import {
@@ -75,6 +91,12 @@ function photoKey(photo: GalleryPhoto) {
 }
 
 export function GalleryPage() {
+  const location = useLocation();
+  const navigationType = useNavigationType();
+  const [params] = useSearchParams();
+  const linkedFolder = params.get("folder");
+  const linkedPhoto = params.get("photo") ?? undefined;
+  const lastLocation = useRef(location.key);
   const [thumbnailIndex, setThumbnailIndex] = useState(1);
   const [layout, setLayout] = useState<"justified" | "grid">("justified");
   const [query, setQuery] = useState("");
@@ -88,8 +110,12 @@ export function GalleryPage() {
   const [loading, setLoading] = useState(!isBrowserGallery);
   const [scanOpen, setScanOpen] = useState(false);
   const [loadError, setLoadError] = useState("");
-  const [request, setRequest] = useState<{ folder: string | null }>({
-    folder: null,
+  const [request, setRequest] = useState<{
+    folder: string | null;
+    photo?: string;
+  }>({
+    folder: linkedFolder,
+    photo: linkedPhoto,
   });
   const [removedPhotos, setRemovedPhotos] = useState(
     new Map<string, string[]>(),
@@ -108,6 +134,7 @@ export function GalleryPage() {
     null,
   );
   const [analysisError, setAnalysisError] = useState("");
+  const [analysisRequest, setAnalysisRequest] = useState<string>();
   const [analysisSummary, setAnalysisSummary] = useState<{
     succeeded: number;
     moved: number;
@@ -128,6 +155,13 @@ export function GalleryPage() {
     loading || loadError || !library
       ? request.folder
       : (library.folder ?? null);
+  useRememberWorkspaceJump(
+    "album",
+    !loading && !loadError && library
+      ? workspaceRoute("/gallery", { folder: library.folder })
+      : undefined,
+    library?.folder ?? "画廊",
+  );
   const availablePhotos = useMemo(
     () =>
       (loading ? [] : (library?.photos ?? [])).filter(
@@ -139,9 +173,14 @@ export function GalleryPage() {
   const selectedPhotos = selection
     ? availablePhotos.filter((photo) => selection.has(photo.src))
     : [];
-  const analysisPhotos = selection
-    ? selectedPhotos
-    : availablePhotos.filter((photo) => photo.directory === library?.directory);
+  // The vision model only reads still images.
+  const analysisPhotos = (
+    selection
+      ? selectedPhotos
+      : availablePhotos.filter(
+          (photo) => photo.directory === library?.directory,
+        )
+  ).filter((photo) => photo.kind === "image");
   const selectionActionsDisabled = Boolean(
     loading ||
     loadError ||
@@ -201,11 +240,26 @@ export function GalleryPage() {
   useEffect(() => {
     if (isBrowserGallery) return;
     let active = true;
-    void loadGalleryLibrary(request.folder)
+    void loadGalleryLibrary(request.folder, request.photo)
       .then((result) => {
         if (!active) return;
         setLoadError("");
         const savedRemovals = readGalleryRemovals(result.photos);
+        if (request.photo) {
+          const visible = result.photos.filter(
+            (photo) =>
+              !savedRemovals.get(photo.removedKey)?.includes(photoKey(photo)),
+          );
+          const located = visible.find((photo) => photo.path === request.photo);
+          if (located) {
+            setPreview({
+              src: located.src,
+              order: visible.map((photo) => photo.src),
+            });
+          } else {
+            setMoveFeedback({ text: "这张图片已不在画廊中。", error: true });
+          }
+        }
         setRemovedPhotos((current) => {
           const next = new Map(current);
           for (const [key, saved] of savedRemovals) {
@@ -255,17 +309,42 @@ export function GalleryPage() {
     };
   }, []);
 
-  function requestGallery(folder: string | null) {
+  function requestGallery(folder: string | null, photo?: string) {
     drag.cancel();
     setMoveFeedback(undefined);
     setDeleteError("");
     setAnalysisError("");
     setAnalysisSummary(null);
     setSelection(null);
+    setPreview(null);
     setLoading(true);
     setLoadError("");
-    setRequest({ folder });
+    setRequest({ folder, photo });
   }
+
+  const followLink = useEffectEvent(() => {
+    if (
+      navigationType !== "POP" &&
+      location.state?.paletteAction === "organize"
+    ) {
+      setSelection(null);
+      setPreview(null);
+      setAnalysisRequest(location.key);
+    } else {
+      setQuery("");
+      setFilters(defaultGalleryFilters);
+      requestGallery(linkedFolder, linkedPhoto);
+    }
+  });
+
+  useEffect(() => {
+    if (lastLocation.current === location.key) return;
+    const task = window.setTimeout(() => {
+      lastLocation.current = location.key;
+      followLink();
+    }, 0);
+    return () => window.clearTimeout(task);
+  }, [location.key]);
 
   async function movePhoto(
     photo: GalleryPhoto,
@@ -480,7 +559,7 @@ export function GalleryPage() {
     setRequest((current) => ({ folder: current.folder }));
   }
 
-  const additionalActions = (
+  const additionalActions = (acceptPaletteRequest: boolean) => (
     <div className="flex flex-wrap items-center justify-end gap-1.5">
       <div className="flex shrink-0 items-center gap-1.5">
         <div aria-label="缩略图大小" className={toolGroup} role="group">
@@ -580,6 +659,10 @@ export function GalleryPage() {
             )}
             onAnalyze={(modelId) => void analyzeFolder(modelId)}
             onError={setAnalysisError}
+            onRequestHandled={() => setAnalysisRequest(undefined)}
+            request={
+              acceptPaletteRequest && !loading ? analysisRequest : undefined
+            }
           />
         )}
       </div>
@@ -677,7 +760,7 @@ export function GalleryPage() {
               </div>
             )}
             <div className="hidden shrink-0 @min-[29rem]/gallery:flex">
-              {additionalActions}
+              {additionalActions(true)}
             </div>
             <div className="flex shrink-0 @min-[29rem]/gallery:hidden">
               <Popover>
@@ -698,7 +781,7 @@ export function GalleryPage() {
                   aria-label="更多画廊操作"
                   className="w-max max-w-(--available-width) gap-0 p-1.5"
                 >
-                  {additionalActions}
+                  {additionalActions(false)}
                 </PopoverContent>
               </Popover>
             </div>
@@ -917,7 +1000,11 @@ export function GalleryPage() {
           className="gallery-drag-thumbnail"
           draggable={false}
           ref={drag.attachThumbnail}
-          src={drag.photo.src}
+          src={
+            drag.photo.kind === "video"
+              ? (drag.photo.posterSrc ?? drag.photo.src)
+              : drag.photo.src
+          }
           style={{ objectPosition: drag.photo.position }}
         />
       )}

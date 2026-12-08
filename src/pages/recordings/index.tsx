@@ -4,28 +4,37 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { AudioLines, LoaderCircle, Mic } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router";
+import { useLocation, useSearchParams } from "react-router";
 
 import { Button } from "@/components/ui/button";
 import { supportsNotchPanel, useNotchPanelToggle } from "@/lib/notch-panel";
+import {
+  forgetWorkspaceJump,
+  useRememberWorkspaceJump,
+  workspaceRoute,
+} from "@/lib/workspace-navigation";
 
 import { DeleteRecordingDialog } from "./delete-recording-dialog";
 import { NewRecordingGroup } from "./new-recording-group";
-import { type Recording, type RecordingLibrary } from "./recording";
+import {
+  type Recording,
+  type RecordingLibrary,
+  recordingName,
+} from "./recording";
 import { RecordingDetail } from "./recording-detail";
 import { RecordingsLibrary } from "./recordings-library";
 
 export function RecordingsPage() {
   const desktop = isTauri();
   const [searchParams] = useSearchParams();
+  const location = useLocation();
+  const linkedId = Number(searchParams.get("id")) || undefined;
   const { content, pending, error: panelError, toggle } = useNotchPanelToggle();
   const [library, setLibrary] = useState<RecordingLibrary>();
   const [collapsedGroups, setCollapsedGroups] = useState(
     () => new Set<number | null>(),
   );
-  const [selectedId, setSelectedId] = useState<number | undefined>(
-    () => Number(searchParams.get("id")) || undefined,
-  );
+  const [selectedId, setSelectedId] = useState<number | undefined>(linkedId);
   const [renameTarget, setRenameTarget] = useState<{ id: number }>();
   const [deleteTarget, setDeleteTarget] = useState<Recording>();
   const [deleteWarning, setDeleteWarning] = useState("");
@@ -33,6 +42,15 @@ export function RecordingsPage() {
     useState(false);
   const [loadError, setLoadError] = useState("");
   const [reload, setReload] = useState(0);
+
+  useEffect(() => {
+    if (linkedId === undefined) return;
+    const task = window.setTimeout(() => {
+      setSelectedId(linkedId);
+      setRenameTarget(undefined);
+    }, 0);
+    return () => window.clearTimeout(task);
+  }, [linkedId, location.key]);
 
   useEffect(() => {
     if (!desktop) return;
@@ -79,6 +97,11 @@ export function RecordingsPage() {
   const selected =
     recordings?.find((recording) => recording.id === selectedId) ??
     recordings?.[0];
+  useRememberWorkspaceJump(
+    "recording",
+    selected ? workspaceRoute("/recordings", { id: selected.id }) : undefined,
+    selected ? recordingName(selected) : undefined,
+  );
 
   function startRename(id: number) {
     setSelectedId(id);
@@ -92,6 +115,7 @@ export function RecordingsPage() {
 
   async function deleteRecording(id: number) {
     const warning = await invoke<string | null>("delete_recording", { id });
+    forgetWorkspaceJump(workspaceRoute("/recordings", { id }));
     setLibrary(
       (current) =>
         current && {
@@ -248,6 +272,10 @@ export function RecordingsPage() {
             onRename={renameRecording}
             onStartRename={() => startRename(selected.id)}
             recording={selected}
+            searchTerm={
+              linkedId === selected.id ? searchParams.get("match") : null
+            }
+            searchRequest={location.key}
             renaming={renameTarget?.id === selected.id}
             speakerTranscriptionConfigured={speakerTranscriptionConfigured}
             ungroupedName={library.ungroupedName}

@@ -24,6 +24,7 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
+  useEffectEvent,
   useId,
   useMemo,
   useRef,
@@ -94,11 +95,15 @@ export function NotePodcastPanel({
   hasContent,
   onClose,
   prepareSource,
+  startRequest,
+  onStartRequestHandled,
 }: {
   note: Note | null;
   hasContent: boolean;
   onClose: () => void;
   prepareSource: () => Promise<void>;
+  startRequest?: string;
+  onStartRequestHandled: () => void;
 }) {
   const desktop = isTauri();
   const noteId = note?.id;
@@ -177,6 +182,17 @@ export function NotePodcastPanel({
       setSubmitting(false);
     }
   }
+
+  const startRequested = useEffectEvent(() => {
+    onStartRequestHandled();
+    if (hasContent) void start(false);
+  });
+
+  useEffect(() => {
+    if (!startRequest || noteId === undefined || loading) return;
+    const task = window.setTimeout(() => startRequested(), 0);
+    return () => window.clearTimeout(task);
+  }, [loading, noteId, startRequest]);
 
   const actions =
     !busy && desktop && !loading && note

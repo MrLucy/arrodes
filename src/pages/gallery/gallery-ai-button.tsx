@@ -1,7 +1,7 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { invoke } from "@tauri-apps/api/core";
 import { LoaderCircle, ScanLine } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -16,6 +16,8 @@ type GalleryAIButtonProps = {
   desktop: boolean;
   onAnalyze: (modelId: number) => void;
   onError: (message: string) => void;
+  onRequestHandled?: () => void;
+  request?: string;
   selected?: boolean;
 };
 
@@ -26,6 +28,8 @@ export function GalleryAIButton({
   desktop,
   onAnalyze,
   onError,
+  onRequestHandled,
+  request,
   selected = false,
 }: GalleryAIButtonProps) {
   const trigger = useRef<HTMLButtonElement>(null);
@@ -58,6 +62,18 @@ export function GalleryAIButton({
       setLoading(false);
     }
   }
+
+  const runRequest = useEffectEvent(() => {
+    onRequestHandled?.();
+    if (disabled || busy) onError("当前文件夹暂时无法整理。");
+    else void chooseModel();
+  });
+
+  useEffect(() => {
+    if (!request) return;
+    const task = window.setTimeout(() => runRequest(), 0);
+    return () => window.clearTimeout(task);
+  }, [request]);
 
   return (
     <>

@@ -21,7 +21,6 @@
 .recordings-library {
   min-width: 0;
   padding: 0.75rem 0.5rem;
-  background: var(--card);
   border-inline-end: 1px solid var(--border);
 }
 

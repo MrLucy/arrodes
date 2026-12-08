@@ -8,7 +8,11 @@ import {
   type PhotoCaptureMetadata,
 } from "./library";
 import { PhotoTags } from "./photo-tags";
-import { type GalleryPhoto, type PhotoTag } from "./photos";
+import {
+  formatMediaDuration,
+  type GalleryPhoto,
+  type PhotoTag,
+} from "./photos";
 
 const channelColors = ["#f5495a", "#29c375", "#397ef5"];
 const intensityLevels = 256;
@@ -105,10 +109,12 @@ export function PhotoDetails({
   >("loading");
   const [capture, setCapture] = useState<PhotoCaptureMetadata | null>(null);
   const { path } = photo;
+  const video = photo.kind === "video";
   const format =
     /\.([^./\\]+)$/.exec(photo.filename)?.[1]?.toUpperCase() ?? "—";
 
   useEffect(() => {
+    if (video) return;
     let active = true;
     void loadPhotoHistogram(path)
       .then((channels) => {
@@ -127,9 +133,10 @@ export function PhotoDetails({
     return () => {
       active = false;
     };
-  }, [path]);
+  }, [path, video]);
 
   useEffect(() => {
+    if (video) return;
     let active = true;
     void loadPhotoCaptureMetadata(path)
       .then((metadata) => {
@@ -141,12 +148,15 @@ export function PhotoDetails({
     return () => {
       active = false;
     };
-  }, [path]);
+  }, [path, video]);
 
   const metadata = [
     ["宽度", `${photo.width} px`],
     ["高度", `${photo.height} px`],
     ["分辨率", `${photo.resolution} px`],
+    ...(video && !photo.isLivePhoto
+      ? [["时长", formatMediaDuration(photo.durationSeconds) || "—"]]
+      : []),
     ["大小", formatFileSize(photo.bytes)],
     ["格式", format],
   ];
@@ -154,49 +164,53 @@ export function PhotoDetails({
 
   return (
     <aside
-      aria-label="图片属性"
+      aria-label="媒体属性"
       className="min-h-0 min-w-0 space-y-4 overflow-y-auto border-t border-border p-3 @xl/gallery:border-t-0 @xl/gallery:border-l @xl/gallery:p-4"
     >
       <div>
-        <img
-          alt=""
-          className="hidden aspect-8/5 w-full rounded-lg bg-muted object-cover @xl/gallery:block"
-          decoding="async"
-          src={photo.src}
-          style={{ objectPosition: photo.position }}
-        />
+        {!video || photo.posterSrc ? (
+          <img
+            alt=""
+            className="hidden aspect-8/5 w-full rounded-lg bg-muted object-cover @xl/gallery:block"
+            decoding="async"
+            src={video ? (photo.posterSrc ?? photo.src) : photo.src}
+            style={{ objectPosition: photo.position }}
+          />
+        ) : null}
         <p className="text-xs font-medium wrap-anywhere @xl/gallery:mt-3 @xl/gallery:text-sm">
           {photo.filename}
         </p>
       </div>
 
-      <section aria-labelledby="photo-histogram-heading">
-        <h3 className="mb-2 text-xs font-medium" id="photo-histogram-heading">
-          RGB 直方图
-        </h3>
-        <div
-          aria-busy={histogramState === "loading"}
-          className="relative overflow-hidden rounded-md border border-border bg-background bg-[linear-gradient(to_right,var(--color-border)_1px,transparent_1px)] bg-size-[25%_100%]"
-        >
-          <canvas
-            ref={histogram}
-            aria-hidden={histogramState !== "ready"}
-            aria-label="RGB 像素分布，从暗部到亮部"
-            className="block w-full"
-            height={histogramHeight}
-            role="img"
-            width={histogramWidth}
-          />
-          {histogramState !== "ready" && (
-            <span
-              className="absolute inset-0 grid place-items-center px-1 text-center text-[11px] text-muted-foreground"
-              role="status"
-            >
-              {histogramState === "loading" ? "分析中…" : "暂无色彩数据"}
-            </span>
-          )}
-        </div>
-      </section>
+      {!video && (
+        <section aria-labelledby="photo-histogram-heading">
+          <h3 className="mb-2 text-xs font-medium" id="photo-histogram-heading">
+            RGB 直方图
+          </h3>
+          <div
+            aria-busy={histogramState === "loading"}
+            className="relative overflow-hidden rounded-md border border-border bg-background bg-[linear-gradient(to_right,var(--color-border)_1px,transparent_1px)] bg-size-[25%_100%]"
+          >
+            <canvas
+              ref={histogram}
+              aria-hidden={histogramState !== "ready"}
+              aria-label="RGB 像素分布，从暗部到亮部"
+              className="block w-full"
+              height={histogramHeight}
+              role="img"
+              width={histogramWidth}
+            />
+            {histogramState !== "ready" && (
+              <span
+                className="absolute inset-0 grid place-items-center px-1 text-center text-[11px] text-muted-foreground"
+                role="status"
+              >
+                {histogramState === "loading" ? "分析中…" : "暂无色彩数据"}
+              </span>
+            )}
+          </div>
+        </section>
+      )}
 
       <section aria-labelledby="photo-metadata-heading">
         <h3

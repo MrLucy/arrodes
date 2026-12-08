@@ -2,8 +2,10 @@ import { ContextMenu } from "@base-ui/react/context-menu";
 import {
   Check,
   ChevronRight,
+  CircleDotDashed,
   FolderInput,
   Maximize,
+  Play,
   Trash2,
 } from "lucide-react";
 import {
@@ -15,6 +17,7 @@ import {
 } from "react";
 
 import { LoadingImage } from "@/components/loading-image";
+import { formatMediaDuration } from "@/lib/duration";
 
 export type GalleryImage = {
   src: string;
@@ -22,6 +25,10 @@ export type GalleryImage = {
   aspectRatio: number;
   previewSrc?: string;
   position?: string;
+  kind?: "image" | "video";
+  isLivePhoto?: boolean;
+  posterSrc?: string | null;
+  durationSeconds?: number | null;
 };
 
 type ImageMove<T> = {
@@ -54,6 +61,7 @@ type ImageGalleryProps<T extends GalleryImage> = {
 type ImageAction = "preview" | "delete";
 
 const gap = 12;
+
 const menuItem =
   "flex h-8 cursor-default items-center gap-2 rounded-md px-2 text-sm outline-none data-disabled:opacity-50 data-highlighted:bg-accent data-highlighted:text-accent-foreground [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:stroke-[1.65]";
 const menuPopup =
@@ -81,17 +89,49 @@ function GalleryTile<T extends GalleryImage>({
     onImageAction(action, image, trigger.current);
   }
 
+  const video = image.kind === "video";
+  const title = image.isLivePhoto ? `${image.title}（实况照片）` : image.title;
+
   return (
     <>
-      <LoadingImage
-        alt={image.title}
-        objectPosition={image.position}
-        previewSrc={image.previewSrc}
-        src={image.src}
-      />
+      {video && !image.posterSrc ? (
+        <div
+          aria-hidden="true"
+          className="grid h-full w-full place-items-center bg-muted text-muted-foreground"
+        >
+          {!image.isLivePhoto && (
+            <Play className="size-5 fill-current stroke-0" />
+          )}
+        </div>
+      ) : (
+        <LoadingImage
+          alt={image.title}
+          objectPosition={image.position}
+          previewSrc={image.previewSrc}
+          src={video ? (image.posterSrc ?? image.src) : image.src}
+        />
+      )}
+      {image.isLivePhoto ? (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-1.5 left-1.5 grid size-5 place-items-center rounded-sm bg-background/85 text-foreground backdrop-blur-sm"
+        >
+          <CircleDotDashed className="size-3.5" />
+        </span>
+      ) : (
+        video && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute bottom-1.5 left-1.5 flex items-center gap-1 rounded-sm bg-background/85 px-1.5 py-0.5 text-[10px]/[13px] font-medium text-foreground tabular-nums backdrop-blur-sm"
+          >
+            <Play className="size-2.5 fill-current stroke-0" />
+            {formatMediaDuration(image.durationSeconds) || "视频"}
+          </span>
+        )
+      )}
       {selection ? (
         <button
-          aria-label={`选择「${image.title}」`}
+          aria-label={`选择「${title}」`}
           aria-pressed={selected}
           className="group absolute inset-0 cursor-pointer rounded-md border-2 border-transparent outline-none hover:border-foreground/50 focus-visible:border-ring aria-pressed:border-primary"
           disabled={selection.disabled}
@@ -112,7 +152,7 @@ function GalleryTile<T extends GalleryImage>({
             <button
               ref={trigger}
               aria-keyshortcuts="Shift+F10"
-              aria-label={`预览${image.title}`}
+              aria-label={`预览${title}`}
               className="block size-full cursor-zoom-in rounded-md outline-1 -outline-offset-1 outline-transparent motion-safe:transition-[outline-color] hover:outline-foreground/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
               onClick={() => choose("preview")}
               onPointerDown={(event) => move?.onPointerDown(event, image)}

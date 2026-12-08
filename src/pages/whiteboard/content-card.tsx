@@ -4,12 +4,16 @@ import {
   useEffect,
   useEffectEvent,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
+import Markdown, { type Components } from "react-markdown";
 import { Link } from "react-router";
+import remarkGfm from "remark-gfm";
 
 import { Button, buttonVariants } from "@/components/ui/button";
+import { getNote, noteImageSrc } from "@/pages/notes/notes-api";
 import { formatDuration } from "@/pages/recordings/recording";
 
 import {
@@ -38,6 +42,29 @@ function RecordingAudio({ path }: { path: string }) {
   );
 }
 
+/** 卡片里的内容是正文本身，按需读取一次，读不到就退回摘要。 */
+function useNoteContent(id: number | null) {
+  const [note, setNote] = useState<Awaited<ReturnType<typeof getNote>>>();
+
+  useEffect(() => {
+    if (id === null) return;
+    let active = true;
+    void getNote(id).then(
+      (value) => {
+        if (active) setNote(value);
+      },
+      (reason: unknown) => {
+        console.error(reason);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [id]);
+
+  return id !== null && note?.id === id ? note : undefined;
+}
+
 export function WhiteboardContentCard({
   active,
   contentRef,
@@ -62,6 +89,8 @@ export function WhiteboardContentCard({
   const Icon = kind === "notes" ? NotebookPen : AudioLines;
   const openLink = useRef<HTMLAnchorElement>(null);
   const reveal = useEffectEvent(onReveal);
+  const note = useNoteContent(kind === "notes" && item ? id : null);
+  const imageDirectory = note?.imageDirectory;
 
   useEffect(() => {
     if (!source) load(kind);
@@ -78,10 +107,26 @@ export function WhiteboardContentCard({
     if (coveringElement?.closest(".FixedSideContainer_side_top")) reveal();
   }, [active, item]);
 
+  const markdownComponents = useMemo<Components>(
+    () => ({
+      img: ({ alt, src, title }) => {
+        if (typeof src !== "string" || !src) return null;
+        return (
+          <img
+            alt={alt ?? ""}
+            src={noteImageSrc(src, imageDirectory)}
+            title={title}
+          />
+        );
+      },
+    }),
+    [imageDirectory],
+  );
+
   return (
     <article
       aria-label={`${label}卡片`}
-      className="whiteboard-content-card flex size-full min-w-0 flex-col gap-2 overflow-auto border border-border bg-card p-3 text-card-foreground"
+      className="whiteboard-content-card flex size-full min-w-0 flex-col gap-2 overflow-hidden border border-border bg-card p-3 text-card-foreground"
       data-selected={selected || undefined}
     >
       <header className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
@@ -139,13 +184,29 @@ export function WhiteboardContentCard({
           >
             {item.title}
           </h3>
-          {item.excerpt && (
-            <p
-              className="line-clamp-2 shrink-0 text-xs leading-relaxed text-muted-foreground"
-              title={item.excerpt}
-            >
-              {item.excerpt}
-            </p>
+          {note && note.content.trim() ? (
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+              <div className="notes-prose">
+                <Markdown
+                  components={markdownComponents}
+                  disallowedElements={["a"]}
+                  remarkPlugins={[remarkGfm]}
+                  skipHtml
+                  unwrapDisallowed
+                >
+                  {note.content}
+                </Markdown>
+              </div>
+            </div>
+          ) : (
+            item.excerpt && (
+              <p
+                className="line-clamp-2 shrink-0 text-xs leading-relaxed text-muted-foreground"
+                title={item.excerpt}
+              >
+                {item.excerpt}
+              </p>
+            )
           )}
           {item.kind === "recordings" && (
             <RecordingAudio key={item.path} path={item.path} />

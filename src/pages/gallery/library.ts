@@ -96,27 +96,58 @@ export const supportsGalleryWallpaper =
 
 export async function loadGalleryLibrary(
   requestedFolder: string | null,
+  photoPath?: string,
 ): Promise<GalleryLibrary> {
   const { directory, rootDirectory, isDefault, files, folders, folder } =
     await invoke<DirectoryListing>("list_gallery_images", {
       folder: requestedFolder,
+      photoPath,
     });
+  const photos: GalleryPhoto[] = files.map((file) => ({
+    ...file,
+    title: file.filename,
+    aspectRatio: file.width / file.height,
+    src: convertFileSrc(file.path),
+    isLivePhoto: file.kind === "video" && /\.mov$/i.test(file.filename),
+    posterSrc: null,
+    removedKey:
+      isDefault && file.directory === rootDirectory
+        ? removedPhotosKey
+        : `${removedPhotosKey}:${file.directory}`,
+  }));
+  await resolveVideoPosters(photos);
   return {
-    photos: files.map((file) => ({
-      ...file,
-      title: file.filename,
-      aspectRatio: file.width / file.height,
-      src: convertFileSrc(file.path),
-      removedKey:
-        isDefault && file.directory === rootDirectory
-          ? removedPhotosKey
-          : `${removedPhotosKey}:${file.directory}`,
-    })),
+    photos,
     folders,
     folder,
     directory,
     rootDirectory,
   };
+}
+
+const posterCache = new Map<string, Promise<string | null>>();
+
+function loadVideoPoster(path: string): Promise<string | null> {
+  const cached = posterCache.get(path);
+  if (cached) return cached;
+
+  const poster = invoke<string | null>("get_gallery_video_poster", { path })
+    .then((posterPath) => (posterPath ? convertFileSrc(posterPath) : null))
+    .catch(() => null);
+  posterCache.set(path, poster);
+  return poster;
+}
+
+/** Fills in cached still frames so clips render like photos across the gallery. */
+async function resolveVideoPosters(photos: GalleryPhoto[]) {
+  if (isBrowserGallery) return;
+  await Promise.all(
+    photos
+      .filter((photo) => photo.kind === "video")
+      .map(async (photo) => {
+        photo.posterSrc = await loadVideoPoster(photo.path);
+      }),
+  );
 }
 
 export function createGalleryFolder(

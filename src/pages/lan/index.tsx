@@ -1,6 +1,6 @@
 import { LoaderCircle, Network, Unplug } from "lucide-react";
-import { useState } from "react";
-import { Link } from "react-router";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { Link, useLocation, useSearchParams } from "react-router";
 
 import computerIcon from "@/assets/images/computer.png";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -9,6 +9,10 @@ import { LanSendPanel } from "./send";
 import { type LanDevice, useLanDiscovery } from "./use-lan-discovery";
 
 export function LanPage() {
+  const location = useLocation();
+  const [params] = useSearchParams();
+  const linkedDevice = params.get("device");
+  const handledLocation = useRef<string>(undefined);
   const {
     desktop,
     discovery,
@@ -32,6 +36,27 @@ export function LanPage() {
     if (!sending) setRecipient(device);
   }
 
+  const openLinkedDevice = useEffectEvent((id: string) => {
+    const device = devices.find((device) => device.id === id);
+    if (device) openSendPanel(device);
+    else setActionError("找不到这台设备，请确认设备仍在同一局域网。");
+  });
+
+  useEffect(() => {
+    if (
+      !linkedDevice ||
+      loading ||
+      sending ||
+      handledLocation.current === location.key
+    )
+      return;
+    const task = window.setTimeout(() => {
+      handledLocation.current = location.key;
+      openLinkedDevice(linkedDevice);
+    }, 0);
+    return () => window.clearTimeout(task);
+  }, [linkedDevice, loading, location.key, sending]);
+
   function closeSendPanel() {
     if (!recipient) return;
     const id = recipient.id;
@@ -52,21 +77,20 @@ export function LanPage() {
     }
   }
 
-  let statusTitle = "局域网搜索未开启";
+  let statusTitle = "设备发现未开启";
   let statusMessage = "开启后，同一局域网里的 Arrodes 设备可以互相发现。";
   let StatusIcon = Unplug;
 
   if (!desktop) {
     statusMessage =
-      "请在 Arrodes 桌面应用中开启搜索，发现同一局域网里的其他用户。";
+      "请在 Arrodes 桌面应用中开启设备发现，查看同一局域网里的其他设备。";
   } else if (loading) {
     statusTitle = "正在读取搜索状态…";
     statusMessage = "";
     StatusIcon = LoaderCircle;
   } else if (enabled) {
     statusTitle = "正在搜索附近设备";
-    statusMessage =
-      "同一局域网里的其他 Arrodes 用户开启搜索后，设备会出现在这里。";
+    statusMessage = "同一局域网里的其他 Arrodes 设备开启发现后，会出现在这里。";
     StatusIcon = Network;
   }
 
@@ -76,7 +100,7 @@ export function LanPage() {
       className="flex h-full min-w-0 flex-col bg-background"
     >
       <header className="media-page-header shrink-0" data-tauri-drag-region>
-        <h1 id="lan-title">局域网</h1>
+        <h1 id="lan-title">设备互传</h1>
         {virtualDevice !== undefined && (
           <Button
             aria-pressed={Boolean(virtualDevice)}
@@ -97,7 +121,7 @@ export function LanPage() {
           className="border-b border-border px-4 py-2 text-sm text-destructive"
           role="alert"
         >
-          {actionError || "无法读取局域网搜索状态，正在重试。"}
+          {actionError || "无法读取设备发现状态，正在重试。"}
         </p>
       )}
 
@@ -180,7 +204,7 @@ export function LanPage() {
                   })}
                   to="/settings/lan"
                 >
-                  前往局域网设置
+                  前往设备互传设置
                 </Link>
               )}
             </div>

@@ -3,8 +3,10 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  CircleDotDashed,
   Monitor,
   PanelsTopLeft,
+  Play,
   Trash2,
   Wallpaper,
 } from "lucide-react";
@@ -31,7 +33,11 @@ import {
   type WallpaperDisplay,
 } from "./library";
 import { PhotoDetails } from "./photo-details";
-import { type GalleryPhoto, type PhotoTag } from "./photos";
+import {
+  formatMediaDuration,
+  type GalleryPhoto,
+  type PhotoTag,
+} from "./photos";
 import { ZoomablePhoto } from "./zoomable-photo";
 
 type GalleryPreviewProps = {
@@ -213,14 +219,30 @@ export function GalleryPreview({
         </Button>
         <h2
           aria-live="polite"
-          className="min-w-0 flex-1 truncate text-sm font-medium"
+          className="flex min-w-0 flex-1 items-center gap-2 text-sm font-medium"
         >
-          {photo.title}
+          <span className="truncate">{photo.title}</span>
+          {photo.isLivePhoto ? (
+            <span className="shrink-0 text-muted-foreground" title="实况照片">
+              <CircleDotDashed
+                aria-label="实况照片"
+                className="size-3.5"
+                role="img"
+              />
+            </span>
+          ) : (
+            photo.kind === "video" &&
+            photo.durationSeconds !== null && (
+              <span className="shrink-0 text-xs font-normal text-muted-foreground tabular-nums">
+                {formatMediaDuration(photo.durationSeconds)}
+              </span>
+            )
+          )}
         </h2>
         <p className="shrink-0 text-xs text-muted-foreground tabular-nums">
           {index + 1} / {photos.length}
         </p>
-        {supportsGalleryWallpaper && (
+        {supportsGalleryWallpaper && photo.kind !== "video" && (
           <Popover
             onOpenChange={handleWallpaperPickerChange}
             open={wallpaperPickerOpen}
@@ -328,8 +350,8 @@ export function GalleryPreview({
       )}
 
       <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,2fr)_minmax(0,1fr)] @xl/gallery:grid-cols-[minmax(0,1fr)_minmax(0,min(34%,17.5rem))] @xl/gallery:grid-rows-1">
-        <div className="flex min-h-0 min-w-0 flex-col bg-background">
-          <div className="grid min-h-0 flex-1 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-2 py-2 @xl/gallery:gap-3 @xl/gallery:px-3">
+        <div className="grid min-h-0 min-w-0 grid-rows-[minmax(0,1fr)_auto] bg-background">
+          <div className="grid min-h-0 grid-cols-[auto_minmax(0,1fr)_auto] grid-rows-[minmax(0,1fr)] items-center gap-2 overflow-hidden px-2 py-2 @xl/gallery:gap-3 @xl/gallery:px-3">
             <Button
               aria-disabled={!hasPrevious}
               aria-label="上一张"
@@ -341,7 +363,24 @@ export function GalleryPreview({
             >
               <ChevronLeft aria-hidden="true" />
             </Button>
-            <ZoomablePhoto photo={photo} />
+            {photo.kind === "video" ? (
+              <div className="grid h-full min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] place-items-center">
+                <video
+                  key={photo.src}
+                  aria-label={photo.title}
+                  autoPlay
+                  className="block max-h-full max-w-full rounded-lg bg-black"
+                  controls={!photo.isLivePhoto}
+                  loop
+                  muted={photo.isLivePhoto}
+                  playsInline
+                  poster={photo.posterSrc ?? undefined}
+                  src={photo.src}
+                />
+              </div>
+            ) : (
+              <ZoomablePhoto photo={photo} />
+            )}
             <Button
               aria-disabled={!hasNext}
               aria-label="下一张"
@@ -357,7 +396,7 @@ export function GalleryPreview({
 
           <div
             ref={strip}
-            className="w-full shrink-0 overflow-x-auto border-t border-border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="w-full overflow-x-auto border-t border-border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             <ul
               aria-label="预览缩略图"
@@ -371,20 +410,47 @@ export function GalleryPreview({
                     <button
                       ref={active ? activeThumbnail : undefined}
                       aria-current={active ? "true" : undefined}
-                      aria-label={thumbnail.title}
-                      className="block size-10 shrink-0 cursor-pointer rounded-lg border-2 border-transparent p-0.5 opacity-65 motion-safe:transition-[border-color,opacity] hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring aria-[current=true]:border-primary aria-[current=true]:opacity-100 @xl/gallery:size-14"
+                      aria-label={
+                        thumbnail.isLivePhoto
+                          ? `${thumbnail.title}（实况照片）`
+                          : thumbnail.title
+                      }
+                      className="relative block size-10 shrink-0 cursor-pointer rounded-lg border-2 border-transparent p-0.5 opacity-65 motion-safe:transition-[border-color,opacity] hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring aria-[current=true]:border-primary aria-[current=true]:opacity-100 @xl/gallery:size-14"
                       onClick={() => onSelect(thumbnailIndex)}
                       title={thumbnail.title}
                       type="button"
                     >
-                      <img
-                        alt=""
-                        className="block size-full rounded-sm bg-muted object-cover"
-                        decoding="async"
-                        loading="lazy"
-                        src={thumbnail.src}
-                        style={{ objectPosition: thumbnail.position }}
-                      />
+                      {thumbnail.kind === "video" && !thumbnail.posterSrc ? (
+                        <span className="grid size-full place-items-center rounded-sm bg-muted text-muted-foreground">
+                          {!thumbnail.isLivePhoto && (
+                            <Play
+                              aria-hidden="true"
+                              className="size-4 fill-current stroke-0"
+                            />
+                          )}
+                        </span>
+                      ) : (
+                        <img
+                          alt=""
+                          className="block size-full rounded-sm bg-muted object-cover"
+                          decoding="async"
+                          loading="lazy"
+                          src={
+                            thumbnail.kind === "video"
+                              ? (thumbnail.posterSrc ?? thumbnail.src)
+                              : thumbnail.src
+                          }
+                          style={{ objectPosition: thumbnail.position }}
+                        />
+                      )}
+                      {thumbnail.isLivePhoto && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute bottom-1 left-1 grid size-3.5 place-items-center rounded-sm bg-background/85 text-foreground"
+                        >
+                          <CircleDotDashed className="size-2.5" />
+                        </span>
+                      )}
                     </button>
                   </li>
                 );

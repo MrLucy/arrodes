@@ -32,13 +32,13 @@ export function DeletePhotosDialog({
         <AlertDialog.Backdrop className={backdrop} />
         <AlertDialog.Popup className={popup} finalFocus={false}>
           <AlertDialog.Title className="text-base font-semibold">
-            {photos.length === 1 ? "删除图片？" : "删除所选图片？"}
+            {photos.length === 1 ? "从画廊删除？" : "删除所选项目？"}
           </AlertDialog.Title>
           <AlertDialog.Description className="mt-1 text-sm text-muted-foreground">
             {photos.length === 1
               ? `将「${photos[0].title}」从画廊移除。`
-              : `将所选的 ${photos.length} 张图片从画廊移除。`}
-            应用数据目录中的图片文件也会永久删除。
+              : `将所选的 ${photos.length} 项从画廊移除。`}
+            应用数据目录中的文件也会永久删除。
           </AlertDialog.Description>
           <div className="mt-5 flex justify-end gap-2">
             <AlertDialog.Close

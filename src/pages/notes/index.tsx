@@ -2,11 +2,23 @@ import "./notes.css";
 
 import type { Editor } from "@tiptap/react";
 import { Plus, Podcast, Sparkles } from "lucide-react";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { useSearchParams } from "react-router";
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useRef,
+  useState,
+} from "react";
+import { useLocation, useNavigationType, useSearchParams } from "react-router";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import {
+  forgetWorkspaceJump,
+  useRememberWorkspaceJump,
+  workspaceRoute,
+} from "@/lib/workspace-navigation";
 
 import { NoteAiPanel } from "./ai-panel";
 import { MarkdownEditor } from "./markdown-editor";
@@ -28,6 +40,7 @@ import {
   listNoteFolders,
   listNotes,
   moveNoteToFolder,
+  renameNoteFolder,
   saveNote,
 } from "./notes-api";
 import { NotesSidebar } from "./notes-sidebar";
@@ -52,12 +65,16 @@ const statusLabels: Record<SaveStatus, string> = {
 
 export function NotesPage() {
   const [searchParams] = useSearchParams();
-  const [initialNoteId] = useState(() => Number(searchParams.get("id")));
+  const location = useLocation();
+  const navigationType = useNavigationType();
+  const linkedNoteId = Number(searchParams.get("id")) || null;
+  const linkedTerm = searchParams.get("match");
+  const [podcastRequest, setPodcastRequest] = useState<string>();
   const [panelView, setPanelView] = useState<PanelView | null>(null);
   const podcastButtonRef = useRef<HTMLButtonElement>(null);
   const [notes, setNotes] = useState<NoteSummary[]>([]);
   const [folders, setFolders] = useState<NoteFolder[]>([]);
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [selectedId, setSelectedId] = useState<number | null>(linkedNoteId);
   const [note, setNote] = useState<Note | null>(null);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [draft, setDraft] = useState<NoteDraft | null>(null);
@@ -68,6 +85,12 @@ export function NotesPage() {
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const panelId = useId();
   const panelOpen = panelView !== null;
+  const openedNote = note?.id === selectedId ? note : null;
+  useRememberWorkspaceJump(
+    "note",
+    openedNote ? workspaceRoute("/notes", { id: openedNote.id }) : undefined,
+    openedNote?.title,
+  );
 
   const dirty =
     draft !== null &&
@@ -148,8 +171,7 @@ export function NotesPage() {
         if (cancelled) return;
         setNotes(rows);
         setFolders(directories);
-        const linkedNote = rows.find((row) => row.id === initialNoteId);
-        setSelectedId(linkedNote?.id ?? rows[0]?.id ?? null);
+        setSelectedId((current) => current ?? rows[0]?.id ?? null);
       })
       .catch((cause: unknown) => {
         if (!cancelled) setError(String(cause));
@@ -160,7 +182,34 @@ export function NotesPage() {
     return () => {
       cancelled = true;
     };
-  }, [initialNoteId]);
+  }, []);
+
+  const followLink = useEffectEvent(async (active: () => boolean) => {
+    const startPodcast =
+      navigationType !== "POP" && location.state?.paletteAction === "podcast";
+    // A command on the current page uses its open note, even after sidebar navigation.
+    const target =
+      startPodcast && selectedId !== null ? selectedId : linkedNoteId;
+    if (target !== null && target !== selectedId) {
+      if (draft && dirty) await persist(draft).catch(() => {});
+      if (!active()) return;
+      setError("");
+      setSelectedId(target);
+    }
+    if (startPodcast && active()) {
+      setPanelView("podcast");
+      setPodcastRequest(location.key);
+    }
+  });
+
+  useEffect(() => {
+    let active = true;
+    const task = window.setTimeout(() => void followLink(() => active), 0);
+    return () => {
+      active = false;
+      window.clearTimeout(task);
+    };
+  }, [location.key]);
 
   useEffect(() => {
     if (selectedId === null) return;
@@ -169,6 +218,11 @@ export function NotesPage() {
       .then((loaded) => {
         if (cancelled) return;
         setNote(loaded);
+        setNotes((rows) =>
+          rows.some((row) => row.id === loaded.id)
+            ? rows
+            : [toSummary(loaded), ...rows],
+        );
         setDraft({
           id: loaded.id,
           title: loaded.title,
@@ -206,6 +260,7 @@ export function NotesPage() {
   async function selectNote(id: number) {
     if (id === selectedId) return;
     if (draft && dirty) await persist(draft).catch(() => {});
+    setPodcastRequest(undefined);
     setSelectedId(id);
   }
 
@@ -232,6 +287,13 @@ export function NotesPage() {
     setFolders((rows) => [...rows, folder]);
   }
 
+  async function renameFolder(id: number, name: string) {
+    const folder = await renameNoteFolder(id, name);
+    setFolders((rows) =>
+      rows.map((row) => (row.id === id ? { ...row, name: folder.name } : row)),
+    );
+  }
+
   async function removeFolder(id: number) {
     await deleteNoteFolder(id);
     setFolders((rows) => rows.filter((folder) => folder.id !== id));
@@ -256,6 +318,7 @@ export function NotesPage() {
       }
       await pendingSave.current?.result.catch(() => {});
       const warning = await deleteNote(id);
+      forgetWorkspaceJump(workspaceRoute("/notes", { id }));
       if (latestDraft.current?.id === id) {
         latestDraft.current = null;
         latestDirty.current = false;
@@ -351,6 +414,7 @@ export function NotesPage() {
           onDeleteFolder={removeFolder}
           onDeleteNote={removeNote}
           onMoveNote={moveNote}
+          onRenameFolder={renameFolder}
           onSelectNote={(id) => void selectNote(id)}
           selectedId={selectedId}
         />
@@ -387,6 +451,12 @@ export function NotesPage() {
                 initialContent={draft.content}
                 key={note.id}
                 noteId={note.id}
+                searchTerm={
+                  linkedNoteId === note.id && !location.state?.paletteAction
+                    ? linkedTerm
+                    : null
+                }
+                searchRequest={location.key}
                 onChange={(content) =>
                   setDraft((current) =>
                     current?.id === note.id && current.content !== content
@@ -441,12 +511,15 @@ export function NotesPage() {
             )}
             {panelView === "podcast" && (
               <NotePodcastPanel
+                startRequest={podcastRequest}
+                onStartRequestHandled={() => setPodcastRequest(undefined)}
                 hasContent={
                   draft?.id === selectedId && Boolean(draft.content.trim())
                 }
                 key={selectedId ?? "none"}
                 note={note?.id === selectedId ? note : null}
                 onClose={() => {
+                  setPodcastRequest(undefined);
                   setPanelView(null);
                   podcastButtonRef.current?.focus();
                 }}

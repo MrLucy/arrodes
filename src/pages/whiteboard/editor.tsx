@@ -104,6 +104,12 @@ export function WhiteboardEditor({
 
     lastChange.current = [elements, appState, files];
     if (!unchanged) lastElements.current = elements.map(elementKey);
+    if (!previous && elements.some((element) => !element.isDeleted)) {
+      editor.current?.scrollToContent(undefined, {
+        fitToContent: true,
+        viewportZoomFactor: 0.9,
+      });
+    }
     if (previous && !unchanged) {
       onSceneChange(() =>
         serializeAsJSON(

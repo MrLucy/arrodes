@@ -29,6 +29,7 @@ type NotesSidebarProps = {
   onDeleteFolder: (id: number) => Promise<void>;
   onDeleteNote: (id: number) => Promise<void>;
   onMoveNote: (id: number, folderId: number | null) => Promise<void>;
+  onRenameFolder: (id: number, name: string) => Promise<void>;
   onSelectNote: (id: number) => void;
 };
 
@@ -43,6 +44,7 @@ export function NotesSidebar({
   onDeleteFolder,
   onDeleteNote,
   onMoveNote,
+  onRenameFolder,
   onSelectNote,
 }: NotesSidebarProps) {
   const [query, setQuery] = useState("");
@@ -161,6 +163,17 @@ export function NotesSidebar({
       setListError(reason instanceof Error ? reason.message : String(reason));
     } finally {
       setDeletingFolder(false);
+    }
+  }
+
+  async function renameFolder(id: number, name: string) {
+    setListError("");
+    try {
+      await onRenameFolder(id, name);
+    } catch (reason) {
+      const message = reason instanceof Error ? reason.message : String(reason);
+      setListError(message);
+      throw new Error(message, { cause: reason });
     }
   }
 
@@ -348,6 +361,7 @@ export function NotesSidebar({
                   openFolderDialog(folder.id, trigger)
                 }
                 onCreateNote={() => void addNote(folder.id)}
+                onRename={(name) => renameFolder(folder.id, name)}
                 onToggle={() => toggleFolder(folder.id)}
                 open={open}
               />

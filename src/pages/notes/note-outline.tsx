@@ -162,6 +162,7 @@ export function NoteOutline({
   return (
     <nav aria-label="笔记目录" className="notes-outline">
       <div className="notes-outline-track">
+        <h2 className="notes-outline-heading">目录</h2>
         <ul
           className="notes-outline-list"
           onMouseLeave={() => setPreview(null)}
@@ -190,7 +191,9 @@ export function NoteOutline({
                   showPreview(event.currentTarget, element)
                 }
                 type="button"
-              />
+              >
+                <span className="notes-outline-label">{title}</span>
+              </button>
             </li>
           ))}
         </ul>

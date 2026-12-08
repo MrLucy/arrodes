@@ -1,4 +1,5 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { type FormEvent, useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -31,19 +32,30 @@ export function LanSettingsPage() {
   useEffect(() => {
     if (!desktop) return;
     let active = true;
-    void invoke<LanSettings>("get_lan_settings")
-      .then((updated) => {
-        if (active) setSettings(updated);
-      })
-      .catch((error: unknown) => {
-        if (active) {
-          setLoadError(
-            typeof error === "string" ? error : "无法读取局域网设置。",
-          );
-        }
-      });
+    function refresh() {
+      if (!active) return;
+      void invoke<LanSettings>("get_lan_settings")
+        .then((updated) => {
+          if (active) {
+            setSettings(updated);
+            setLoadError("");
+          }
+        })
+        .catch((error: unknown) => {
+          if (active) {
+            setLoadError(
+              typeof error === "string" ? error : "无法读取设备互传设置。",
+            );
+          }
+        });
+    }
+    const subscription = listen("lan-discovery:initialized", refresh, {
+      target: "main",
+    });
+    void subscription.then(refresh, refresh);
     return () => {
       active = false;
+      void subscription.then((unlisten) => unlisten()).catch(console.error);
     };
   }, [desktop, loadAttempt]);
 
@@ -66,7 +78,7 @@ export function LanSettingsPage() {
       setFeedback({
         error: true,
         text:
-          typeof error === "string" ? error : "无法保存局域网设置，请重试。",
+          typeof error === "string" ? error : "无法保存设备互传设置，请重试。",
       });
     } finally {
       setPending(undefined);
@@ -81,7 +93,7 @@ export function LanSettingsPage() {
         invoke("update_lan_discovery", {
           update: { action: "setEnabled", enabled },
         }),
-      enabled ? "已开启局域网搜索。" : "已关闭局域网搜索。",
+      enabled ? "已允许其他设备发现这台电脑。" : "已停止被发现。",
     );
   }
 
@@ -96,24 +108,28 @@ export function LanSettingsPage() {
       "name",
       () =>
         invoke("update_lan_discovery", { update: { action: "setName", name } }),
-      "已保存局域网名称。",
+      "已保存本机显示名称。",
     );
   }
 
   return (
-    <SettingsPage title="局域网" description="管理设备发现和接收文件的位置。">
+    <SettingsPage
+      title="设备互传"
+      description="管理设备发现、文件接收和保存位置。"
+    >
       <section aria-labelledby="lan-settings-heading" className="space-y-2">
         <h2 className="text-sm font-medium" id="lan-settings-heading">
-          局域网设置
+          设备发现与接收
         </h2>
         <div className="settings-card">
           <div className="settings-card-row">
             <div>
               <p className="text-sm/5 font-medium" id="lan-search-label">
-                局域网搜索
+                允许被发现
               </p>
               <p className={descriptionClassName} id="lan-search-help">
-                开启后，同一局域网里的 Arrodes 设备可以互相发现。
+                开启后，同一局域网里的其他 Arrodes
+                设备可以看到这台电脑并发起传输。
               </p>
             </div>
             <button
@@ -141,7 +157,7 @@ export function LanSettingsPage() {
                 className="block text-sm/5 font-medium"
                 htmlFor="lan-device-name"
               >
-                局域网名称
+                本机显示名称
               </label>
               <p className={descriptionClassName} id="lan-name-help">
                 其他设备发现这台电脑时会看到此名称。留空保存可恢复电脑名称。
@@ -172,10 +188,10 @@ export function LanSettingsPage() {
 
           <div className="settings-card-row">
             <div>
-              <p className="text-sm/5 font-medium">传输文件存储目录</p>
+              <p className="text-sm/5 font-medium">接收文件保存位置</p>
               <p className={descriptionClassName} id="lan-directory-help">
-                用于保存局域网接收的文件。默认是应用数据目录下的{" "}
-                <code>lan</code> 文件夹。
+                用于保存收到的文件。默认是应用数据目录下的 <code>lan</code>{" "}
+                文件夹。
               </p>
             </div>
             <div
@@ -191,7 +207,7 @@ export function LanSettingsPage() {
                     void run(
                       "reset",
                       () => invoke("reset_lan_directory"),
-                      "已恢复默认传输目录。",
+                      "已恢复默认保存位置。",
                     )
                   }
                   size="sm"
@@ -206,7 +222,7 @@ export function LanSettingsPage() {
                     void run(
                       "choose",
                       () => invoke("choose_lan_directory"),
-                      "已更新传输目录。",
+                      "已更新保存位置。",
                     )
                   }
                   size="sm"
@@ -236,13 +252,13 @@ export function LanSettingsPage() {
         ) : !settings ? (
           <p className="text-sm text-muted-foreground" role="status">
             {desktop
-              ? "正在读取局域网设置…"
-              : "请在 Arrodes 桌面应用中管理局域网设置。"}
+              ? "正在读取设备互传设置…"
+              : "请在 Arrodes 桌面应用中管理设备互传设置。"}
           </p>
         ) : null}
         {settings?.enabled && !settings.active && (
           <p className="text-sm text-destructive" role="alert">
-            局域网搜索未能启动。请检查网络和访问权限，关闭开关后重新开启。
+            设备发现未能启动。请检查网络和访问权限，关闭开关后重新开启。
           </p>
         )}
         {feedback && (

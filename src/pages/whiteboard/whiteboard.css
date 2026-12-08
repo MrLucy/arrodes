@@ -179,3 +179,57 @@
   background-color: var(--card);
   border: 1px solid var(--border);
 }
+
+/* 卡片里的笔记正文沿用 notes-prose 的排版，压到卡片尺寸。 */
+.whiteboard-content-card .notes-prose {
+  min-height: 0;
+  padding: 0;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  line-height: 1.6;
+}
+
+.whiteboard-content-card .notes-prose > * + * {
+  margin-top: 0.5rem;
+}
+
+.whiteboard-content-card .notes-prose > :first-child {
+  margin-top: 0;
+}
+
+.whiteboard-content-card .notes-prose :is(h1, h2, h3, h4, h5, h6) {
+  margin-top: 0.75rem;
+  color: var(--foreground);
+  font-size: 0.8125rem;
+  letter-spacing: 0;
+  line-height: 1.4;
+}
+
+.whiteboard-content-card .notes-prose img {
+  max-height: 8rem;
+  object-fit: cover;
+}
+
+.whiteboard-content-card .notes-prose hr {
+  margin-block: 0.5rem;
+}
+
+.whiteboard-content-card .notes-prose pre {
+  padding: 0.5rem;
+  font-size: 0.6875rem;
+}
+
+.whiteboard-content-card .notes-prose :is(ul, ol) {
+  padding-inline-start: 1rem;
+}
+
+.whiteboard-content-card .notes-prose table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.whiteboard-content-card .notes-prose :is(th, td) {
+  padding: 0.125rem 0.375rem;
+  border: 1px solid var(--border);
+}
