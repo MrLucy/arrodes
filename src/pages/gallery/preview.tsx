@@ -31,6 +31,7 @@ import {
   setGalleryWallpaper,
   supportsGalleryWallpaper,
   type WallpaperDisplay,
+  wallpaperDisplayLabel,
 } from "./library";
 import { PhotoDetails } from "./photo-details";
 import {
@@ -263,26 +264,24 @@ export function GalleryPreview({
               {Array.isArray(wallpaperDisplays) ? (
                 wallpaperDisplays.length > 0 ? (
                   <>
-                    {wallpaperDisplays.map(({ id, name, isPrimary }, index) => {
-                      const duplicateName = wallpaperDisplays.some(
-                        (display) => display.id !== id && display.name === name,
+                    {wallpaperDisplays.map((display) => {
+                      const label = wallpaperDisplayLabel(
+                        wallpaperDisplays,
+                        display,
                       );
-                      const label = !name
-                        ? `显示器 ${index + 1}`
-                        : duplicateName
-                          ? `${name}（显示器 ${index + 1}）`
-                          : name;
                       return (
                         <Button
                           className="min-w-0 justify-start gap-2"
-                          key={id}
-                          onClick={() => void applyWallpaper({ id, label })}
+                          key={display.id}
+                          onClick={() =>
+                            void applyWallpaper({ id: display.id, label })
+                          }
                           title={label}
                           variant="ghost"
                         >
                           <Monitor aria-hidden="true" />
                           <span className="min-w-0 truncate">{label}</span>
-                          {isPrimary && (
+                          {display.isPrimary && (
                             <span className="ml-auto text-xs text-muted-foreground">
                               主显示器
                             </span>

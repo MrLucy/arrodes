@@ -331,3 +331,16 @@ export function setGalleryWallpaper(
 ): Promise<void> {
   return invoke("set_gallery_wallpaper", { path, target });
 }
+
+/** 显示器可能重名或缺名字，统一在这里生成可读标签。 */
+export function wallpaperDisplayLabel(
+  displays: readonly WallpaperDisplay[],
+  display: WallpaperDisplay,
+) {
+  const index = displays.findIndex((item) => item.id === display.id);
+  const duplicate = displays.some(
+    (item) => item.id !== display.id && item.name === display.name,
+  );
+  if (!display.name) return `显示器 ${index + 1}`;
+  return duplicate ? `${display.name}（显示器 ${index + 1}）` : display.name;
+}

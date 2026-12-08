@@ -24,7 +24,7 @@ import {
 import { Button } from "@/components/ui/button";
 
 const menuItem =
-  "flex cursor-default items-center gap-2 rounded px-2 py-1.5 outline-none data-highlighted:bg-accent data-disabled:opacity-50 [&_svg]:size-3.5 [&_svg]:shrink-0";
+  "flex cursor-default items-center gap-2 rounded px-2 py-1.5 outline-none data-highlighted:bg-foreground/10 data-highlighted:text-foreground data-disabled:opacity-50 [&_svg]:size-3.5 [&_svg]:shrink-0";
 
 type DirectoryActions = {
   name: string;

@@ -352,7 +352,7 @@ export function GallerySortButton({
             <Menu.RadioGroup onValueChange={onChange} value={value}>
               {(Object.keys(sortOptions) as GallerySort[]).map((option) => (
                 <Menu.RadioItem
-                  className="relative flex min-h-8 cursor-default items-center rounded-md pr-2 pl-7 text-xs outline-none data-highlighted:bg-accent"
+                  className="relative flex min-h-8 cursor-default items-center rounded-md pr-2 pl-7 text-xs outline-none data-highlighted:bg-foreground/10 data-highlighted:text-foreground"
                   closeOnClick
                   key={option}
                   value={option}

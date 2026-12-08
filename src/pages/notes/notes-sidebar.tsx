@@ -301,7 +301,7 @@ export function NotesSidebar({
                 }
               >
                 <ContextMenu.Item
-                  className="flex cursor-default items-center gap-2 rounded px-2 py-1.5 text-destructive outline-none data-highlighted:bg-accent data-disabled:opacity-50"
+                  className="flex cursor-default items-center gap-2 rounded px-2 py-1.5 text-destructive outline-none data-highlighted:bg-destructive/15 data-highlighted:text-destructive data-disabled:opacity-50"
                   disabled={moving}
                   onClick={() => {
                     deleteTrigger.current = noteMenuTrigger.current;

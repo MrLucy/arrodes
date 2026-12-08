@@ -5,8 +5,11 @@ import {
   CircleDotDashed,
   FolderInput,
   Maximize,
+  Monitor,
+  PanelsTopLeft,
   Play,
   Trash2,
+  Wallpaper,
 } from "lucide-react";
 import {
   type CSSProperties,
@@ -41,11 +44,25 @@ type ImageMove<T> = {
   onPointerDown: (event: PointerEvent<HTMLButtonElement>, image: T) => void;
 };
 
+type ImageWallpaper<T> = {
+  targets: readonly {
+    value: number | null;
+    label: string;
+    primary?: boolean;
+  }[];
+  onSelect: (
+    image: T,
+    displayId: number | null,
+    trigger: HTMLButtonElement,
+  ) => void;
+};
+
 type ImageGalleryProps<T extends GalleryImage> = {
   images: readonly T[];
   layout: "justified" | "grid";
   thumbnailSize: number;
   move?: ImageMove<T>;
+  wallpaper?: ImageWallpaper<T>;
   selection?: {
     disabled: boolean;
     selected: ReadonlySet<string>;
@@ -62,21 +79,27 @@ type ImageAction = "preview" | "delete";
 
 const gap = 12;
 
-const menuItem =
-  "flex h-8 cursor-default items-center gap-2 rounded-md px-2 text-sm outline-none data-disabled:opacity-50 data-highlighted:bg-accent data-highlighted:text-accent-foreground [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:stroke-[1.65]";
-const menuPopup =
-  "w-40 rounded-lg border border-border-strong bg-popover p-1 text-popover-foreground outline-none";
+const menuItemBase =
+  "flex h-8 cursor-default items-center gap-2 rounded-md px-2 text-sm outline-none data-disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:stroke-[1.65]";
+const menuItem = `${menuItemBase} data-highlighted:bg-foreground/10 data-highlighted:text-foreground`;
+const menuItemDestructive = `${menuItemBase} text-destructive data-highlighted:bg-destructive/15 data-highlighted:text-destructive`;
+const menuPopupBase =
+  "rounded-lg border border-border-strong bg-popover p-1 text-popover-foreground outline-none";
+const menuPopup = `${menuPopupBase} w-40`;
+const menuWidePopup = `${menuPopupBase} w-56`;
 
 function GalleryTile<T extends GalleryImage>({
   image,
   move,
   onImageAction,
   selection,
+  wallpaper,
 }: {
   image: T;
   move?: ImageMove<T>;
   onImageAction: ImageGalleryProps<T>["onImageAction"];
   selection?: ImageGalleryProps<T>["selection"];
+  wallpaper?: ImageWallpaper<T>;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const actionChosen = useRef(false);
@@ -195,6 +218,67 @@ function GalleryTile<T extends GalleryImage>({
                   <Maximize aria-hidden="true" />
                   预览
                 </ContextMenu.Item>
+                {wallpaper && !video && wallpaper.targets.length > 0 && (
+                  <ContextMenu.SubmenuRoot>
+                    <ContextMenu.SubmenuTrigger className={menuItem}>
+                      <Wallpaper aria-hidden="true" />
+                      设为壁纸
+                      <ChevronRight aria-hidden="true" className="ml-auto" />
+                    </ContextMenu.SubmenuTrigger>
+                    <ContextMenu.Portal>
+                      <ContextMenu.Positioner
+                        align="start"
+                        className="z-30"
+                        side="right"
+                        sideOffset={4}
+                      >
+                        <ContextMenu.Popup
+                          aria-label="选择显示器"
+                          className={menuWidePopup}
+                          style={{
+                            maxHeight: "var(--available-height)",
+                            overflowY: "auto",
+                          }}
+                        >
+                          {wallpaper.targets.map(
+                            ({ value, label, primary }) => (
+                              <ContextMenu.Item
+                                className={menuItem}
+                                key={value ?? "all"}
+                                onClick={() => {
+                                  if (trigger.current) {
+                                    wallpaper.onSelect(
+                                      image,
+                                      value,
+                                      trigger.current,
+                                    );
+                                  }
+                                }}
+                              >
+                                {value === null ? (
+                                  <PanelsTopLeft aria-hidden="true" />
+                                ) : (
+                                  <Monitor aria-hidden="true" />
+                                )}
+                                <span
+                                  className="min-w-0 truncate"
+                                  title={label}
+                                >
+                                  {label}
+                                </span>
+                                {primary && (
+                                  <span className="ml-auto shrink-0 text-xs text-muted-foreground">
+                                    主显示器
+                                  </span>
+                                )}
+                              </ContextMenu.Item>
+                            ),
+                          )}
+                        </ContextMenu.Popup>
+                      </ContextMenu.Positioner>
+                    </ContextMenu.Portal>
+                  </ContextMenu.SubmenuRoot>
+                )}
                 {move && (
                   <ContextMenu.SubmenuRoot>
                     <ContextMenu.SubmenuTrigger
@@ -242,7 +326,7 @@ function GalleryTile<T extends GalleryImage>({
                 )}
                 <ContextMenu.Separator className="my-1 h-px bg-border" />
                 <ContextMenu.Item
-                  className={`${menuItem} text-destructive data-highlighted:bg-destructive/10 data-highlighted:text-destructive`}
+                  className={menuItemDestructive}
                   onClick={() => choose("delete")}
                 >
                   <Trash2 aria-hidden="true" />
@@ -303,6 +387,7 @@ export function ImageGallery<T extends GalleryImage>({
   move,
   onImageAction,
   selection,
+  wallpaper,
 }: ImageGalleryProps<T>) {
   const viewport = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -343,6 +428,7 @@ export function ImageGallery<T extends GalleryImage>({
                 move={move}
                 onImageAction={onImageAction}
                 selection={selection}
+                wallpaper={wallpaper}
               />
             </li>
           ))}
@@ -371,6 +457,7 @@ export function ImageGallery<T extends GalleryImage>({
                       move={move}
                       onImageAction={onImageAction}
                       selection={selection}
+                      wallpaper={wallpaper}
                     />
                   </li>
                 ))}

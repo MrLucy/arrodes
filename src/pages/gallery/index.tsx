@@ -67,10 +67,15 @@ import {
   type GalleryFolder,
   type GalleryLibrary,
   isBrowserGallery,
+  listGalleryWallpaperDisplays,
   loadGalleryLibrary,
   moveGalleryImage,
   readGalleryRemovals,
   readRemovedPhotos,
+  setGalleryWallpaper,
+  supportsGalleryWallpaper,
+  type WallpaperDisplay,
+  wallpaperDisplayLabel,
 } from "./library";
 import { NewFolderDialog } from "./new-folder-dialog";
 import { DeletePhotosDialog } from "./photo-dialogs";
@@ -130,6 +135,14 @@ export function GalleryPage() {
     text: string;
     error?: boolean;
   }>();
+  const [settingWallpaper, setSettingWallpaper] = useState(false);
+  const [wallpaperFeedback, setWallpaperFeedback] = useState<{
+    text: string;
+    error?: boolean;
+  }>();
+  const [wallpaperDisplays, setWallpaperDisplays] = useState<
+    WallpaperDisplay[]
+  >([]);
   const [analysis, setAnalysis] = useState<GalleryAnalysisProgress | null>(
     null,
   );
@@ -217,6 +230,11 @@ export function GalleryPage() {
       : [];
   const targetsForPhoto = (photo: GalleryPhoto) =>
     moveTargets.filter(({ directory }) => directory !== photo.directory);
+  const wallpaperTargets = wallpaperDisplays.map((display) => ({
+    label: wallpaperDisplayLabel(wallpaperDisplays, display),
+    primary: display.isPrimary,
+    value: display.id,
+  }));
   const drag = usePhotoDrag(
     (photo, folder, trigger) => void movePhoto(photo, folder, trigger),
   );
@@ -286,6 +304,21 @@ export function GalleryPage() {
   }, [request]);
 
   useEffect(() => {
+    if (!supportsGalleryWallpaper) return;
+    let active = true;
+    void listGalleryWallpaperDisplays()
+      .then((displays) => {
+        if (active) setWallpaperDisplays(displays);
+      })
+      .catch(() => {
+        // 读不到显示器时右键菜单不显示「设为壁纸」，预览页仍会提示原因。
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
     if (isBrowserGallery) return;
     const subscriptions = [
       listen(
@@ -345,6 +378,38 @@ export function GalleryPage() {
     }, 0);
     return () => window.clearTimeout(task);
   }, [location.key]);
+
+  async function applyWallpaper(
+    photo: GalleryPhoto,
+    displayId: number | null,
+    trigger: HTMLButtonElement,
+  ) {
+    if (!supportsGalleryWallpaper || settingWallpaper) return;
+    const display = wallpaperDisplays.find((item) => item.id === displayId);
+    setSettingWallpaper(true);
+    setWallpaperFeedback(undefined);
+    try {
+      await setGalleryWallpaper(
+        photo.path,
+        display ? { kind: "display", id: display.id } : { kind: "all" },
+      );
+      setWallpaperFeedback({
+        text: display
+          ? `已设置「${wallpaperDisplayLabel(wallpaperDisplays, display)}」的桌面壁纸。`
+          : "已设置全部显示器的桌面壁纸。",
+      });
+    } catch (reason) {
+      setWallpaperFeedback({
+        text: typeof reason === "string" ? reason : "无法设置壁纸，请重试。",
+        error: true,
+      });
+    } finally {
+      setSettingWallpaper(false);
+      if (document.activeElement === trigger) {
+        galleryTitle.current?.focus({ preventScroll: true });
+      }
+    }
+  }
 
   async function movePhoto(
     photo: GalleryPhoto,
@@ -864,6 +929,15 @@ export function GalleryPage() {
           </p>
         )}
 
+        {(settingWallpaper || wallpaperFeedback) && !previewOpen && (
+          <p
+            className={`gallery-inset shrink-0 pt-2 text-xs/4 wrap-anywhere ${wallpaperFeedback?.error ? "text-destructive" : "text-muted-foreground"}`}
+            role={wallpaperFeedback?.error ? "alert" : "status"}
+          >
+            {settingWallpaper ? "正在设置壁纸…" : wallpaperFeedback?.text}
+          </p>
+        )}
+
         {!analysis && analysisError && (
           <p
             className="gallery-inset shrink-0 pt-2 text-xs/4 wrap-anywhere text-destructive"
@@ -927,6 +1001,18 @@ export function GalleryPage() {
                           targetsForPhoto(photo).length > 0,
                         ),
                     }
+              }
+              wallpaper={
+                supportsGalleryWallpaper && wallpaperTargets.length
+                  ? {
+                      targets: [
+                        { value: null, label: "全部显示器" },
+                        ...wallpaperTargets,
+                      ],
+                      onSelect: (image, displayId, trigger) =>
+                        void applyWallpaper(image, displayId, trigger),
+                    }
+                  : undefined
               }
               onImageAction={(action, image, trigger) => {
                 if (action === "preview") {
