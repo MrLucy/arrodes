@@ -1,6 +1,7 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { AudioLines, ExternalLink, NotebookPen } from "lucide-react";
 import {
+  type ComponentProps,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
@@ -10,9 +11,11 @@ import {
 } from "react";
 import Markdown, { type Components } from "react-markdown";
 import { Link } from "react-router";
+import rehypeHighlight from "rehype-highlight";
 import remarkGfm from "remark-gfm";
 
 import { Button, buttonVariants } from "@/components/ui/button";
+import { noteLanguages } from "@/pages/notes/code-highlight";
 import { getNote, noteImageSrc } from "@/pages/notes/notes-api";
 import { formatDuration } from "@/pages/recordings/recording";
 
@@ -22,6 +25,11 @@ import {
   type WhiteboardContentRef,
   whiteboardContentRoute,
 } from "./content";
+
+/** 卡片里的笔记正文与编辑器使用同一套代码块高亮语言表。 */
+const noteRehypePlugins: NonNullable<
+  ComponentProps<typeof Markdown>["rehypePlugins"]
+> = [[rehypeHighlight, { languages: noteLanguages }]];
 
 function RecordingAudio({ path }: { path: string }) {
   const [failed, setFailed] = useState(false);
@@ -190,6 +198,7 @@ export function WhiteboardContentCard({
                 <Markdown
                   components={markdownComponents}
                   disallowedElements={["a"]}
+                  rehypePlugins={noteRehypePlugins}
                   remarkPlugins={[remarkGfm]}
                   skipHtml
                   unwrapDisallowed

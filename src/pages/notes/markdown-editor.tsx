@@ -1,3 +1,4 @@
+import CodeBlockLowlight from "@tiptap/extension-code-block-lowlight";
 import Placeholder from "@tiptap/extension-placeholder";
 import { Markdown } from "@tiptap/markdown";
 import { type Editor, EditorContent, useEditor } from "@tiptap/react";
@@ -6,8 +7,15 @@ import { useEffect, useRef, useState } from "react";
 
 import { matchingTerm } from "@/lib/workspace-navigation";
 
+import { noteEditorHighlighter } from "./code-highlight";
+import {
+  ListParagraphGuard,
+  normalizeListIndentationForEditor,
+  repairMarkdownDocument,
+} from "./markdown-repair";
 import { noteImage } from "./note-image";
 import { NoteOutline } from "./note-outline";
+import { TabIndentation } from "./tab-indentation";
 
 const NoteStarterKit = StarterKit.extend({
   addExtensions() {
@@ -64,7 +72,8 @@ export function MarkdownEditor({
   }, [onChange]);
 
   const editor = useEditor({
-    content: initialContent,
+    // 列表里的代码块/段落缩进先对齐到解析器的口径，否则每读写一次就往右偏。
+    content: normalizeListIndentationForEditor(initialContent),
     contentType: "markdown",
     editorProps: {
       attributes: {
@@ -75,9 +84,19 @@ export function MarkdownEditor({
     },
     extensions: [
       NoteStarterKit.configure({
+        // 代码块换成带语法高亮的实现，其余节点沿用 StarterKit。
+        codeBlock: false,
         heading: { levels: [1, 2, 3] },
         link: { openOnClick: false },
       }),
+      CodeBlockLowlight.configure({
+        lowlight: noteEditorHighlighter,
+        // Tab 在代码块里缩进两个空格，而不是把焦点送出编辑器。
+        enableTabIndentation: true,
+        tabSize: 2,
+      }),
+      ListParagraphGuard,
+      TabIndentation,
       Placeholder.configure({ placeholder: "用 Markdown 记录…" }),
       noteImage({
         noteId,
@@ -97,6 +116,15 @@ export function MarkdownEditor({
     onEditorChange(editor);
     return () => onEditorChange(null);
   }, [editor, onEditorChange]);
+
+  // 历史数据里被写坏成正文的围栏段落，打开笔记时还原成代码块并写回。
+  useEffect(() => {
+    if (!editor) return;
+    const repaired = repairMarkdownDocument(editor.getJSON());
+    if (!repaired.changed) return;
+    editor.commands.setContent(repaired.doc, { emitUpdate: false });
+    onChangeRef.current(editor.getMarkdown());
+  }, [editor]);
 
   useEffect(() => {
     if (!editor || !searchTerm) return;

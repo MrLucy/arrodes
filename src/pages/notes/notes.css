@@ -425,6 +425,16 @@
 }
 
 .notes-prose {
+  /* 代码块语法高亮配色，见下方 .hljs-* 规则。 */
+  --hljs-keyword: #6d4aca;
+  --hljs-string: #187738;
+  --hljs-number: #a04a0a;
+  --hljs-title: #3b5bdb;
+  --hljs-type: #0f766e;
+  --hljs-attr: #a21caf;
+  --hljs-comment: var(--muted-foreground);
+  --hljs-meta: #b52d3c;
+
   min-height: 100%;
   padding-block: 0.875rem 3rem;
   color: var(--foreground);
@@ -510,14 +520,104 @@
   padding: 0.75rem 0.875rem;
   border-radius: var(--radius-md);
   background: color-mix(in oklch, var(--muted) 55%, transparent);
+
+  /* 代码块自己定字号和行高：pre 的 strut 决定光标高度，
+     只给 code 设字号会让光标按正文的 16px/1.65 撑到 26px，比代码本身高出一截。 */
+  font-size: 0.8125rem;
+  line-height: 1.5;
 }
 
 .notes-prose pre code {
   padding: 0;
   background: transparent;
-  font-size: 0.8125rem;
-  line-height: 1.6;
+  font-size: inherit;
+  line-height: inherit;
 }
+
+.dark .notes-prose,
+[data-theme="dark"] .notes-prose {
+  --hljs-keyword: #b1a2fb;
+  --hljs-string: #7ed9a2;
+  --hljs-number: #edb473;
+  --hljs-title: #93b7ff;
+  --hljs-type: #5fd8c4;
+  --hljs-attr: #e0a6f5;
+  --hljs-meta: #f09aa3;
+}
+
+/* ---------- 代码块语法高亮（lowlight / highlight.js token 类） ---------- */
+
+/* highlight.js 的 token 类名带下划线（如 .hljs-built_in），与项目命名规则不同。 */
+/* stylelint-disable selector-class-pattern */
+
+.notes-prose
+  :is(.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-doctag) {
+  color: var(--hljs-keyword);
+}
+
+.notes-prose
+  :is(.hljs-string, .hljs-regexp, .hljs-template-tag, .hljs-addition) {
+  color: var(--hljs-string);
+}
+
+.notes-prose :is(.hljs-number, .hljs-symbol, .hljs-bullet, .hljs-link) {
+  color: var(--hljs-number);
+}
+
+.notes-prose
+  :is(
+    .hljs-title,
+    .hljs-name,
+    .hljs-tag,
+    .hljs-selector-id,
+    .hljs-selector-class
+  ) {
+  color: var(--hljs-title);
+}
+
+.notes-prose :is(.hljs-type, .hljs-built_in) {
+  color: var(--hljs-type);
+}
+
+.notes-prose
+  :is(
+    .hljs-attr,
+    .hljs-attribute,
+    .hljs-variable,
+    .hljs-params,
+    .hljs-property
+  ) {
+  color: var(--hljs-attr);
+}
+
+.notes-prose :is(.hljs-comment, .hljs-quote) {
+  color: var(--hljs-comment);
+  font-style: italic;
+}
+
+.notes-prose :is(.hljs-meta, .hljs-section, .hljs-deletion) {
+  color: var(--hljs-meta);
+}
+
+.notes-prose .hljs-emphasis {
+  font-style: italic;
+}
+
+.notes-prose .hljs-strong {
+  font-weight: 600;
+}
+
+.notes-prose .hljs-addition {
+  border-radius: var(--radius-xs);
+  background: color-mix(in oklch, var(--success) 16%, transparent);
+}
+
+.notes-prose .hljs-deletion {
+  border-radius: var(--radius-xs);
+  background: color-mix(in oklch, var(--destructive) 16%, transparent);
+}
+
+/* stylelint-enable selector-class-pattern */
 
 .notes-prose a {
   color: var(--link);

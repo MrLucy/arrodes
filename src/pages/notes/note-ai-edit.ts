@@ -3,6 +3,7 @@ import { Fragment, type Node, Slice } from "@tiptap/pm/model";
 import { TextSelection } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
 
+import { normalizeListIndentationForEditor } from "./markdown-repair";
 import type { NoteDraft } from "./note";
 import { isNoteImagePath } from "./notes-api";
 
@@ -280,7 +281,7 @@ export function applyNoteToolEdit(
     if (!markdown || !active.editor.markdown)
       throw new Error("没有可写入的 Markdown 正文。");
     const replacement = active.editor.schema.nodeFromJSON(
-      active.editor.markdown.parse(markdown),
+      active.editor.markdown.parse(normalizeListIndentationForEditor(markdown)),
     );
     replacement.check();
     if (edit.operation === "replace_selection") {
